@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CRM</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2733;--mute:#66768a;--line:#d8dee5;--a:#0f766e;--b:#b45309;--red:#b42318;--sel:#e3e9ef;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--panel:#18212a;--ink:#e6ecf2;--mute:#92a3b5;--line:#2a3643;--a:#2dd4bf;--b:#f5a524;--red:#f97066;--sel:#223040;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161c;--panel:#18212a;--ink:#e6ecf2;--mute:#92a3b5;--line:#2a3643;--a:#2dd4bf;--b:#f5a524;--red:#f97066;--sel:#223040;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{padding:20px 16px;border-right:1px solid var(--line);background:var(--panel)}
+aside h1{font-size:18px;font-weight:800;margin:0 0 18px}
+.co{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border:1px solid var(--line);border-left-width:5px;border-radius:4px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.co.on{background:var(--sel)}
+.co[data-v=a]{border-left-color:var(--a)}.co[data-v=b]{border-left-color:var(--b)}.co[data-v=all]{border-left-color:var(--mute)}
+nav{margin-top:18px;display:flex;flex-direction:column;gap:2px}
+nav button{text-align:left;padding:8px 12px;border:0;border-radius:4px;background:none;color:var(--mute);font:inherit;font-weight:600;cursor:pointer}
+nav button.on{color:var(--ink);background:var(--sel)}
+main{padding:24px clamp(14px,3vw,36px);min-width:0}
+h2{font-size:22px;margin:0 0 14px;font-weight:800}
+h3{margin:0 0 10px;font-size:16px}
+.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.stats div{display:flex;flex-direction:column}.stats b{font-size:20px;font-weight:800}.stats span{color:var(--mute);font-size:13px}
+button.pri,button.ghost,button.sm{font:inherit;font-weight:600;border-radius:4px;cursor:pointer;border:1px solid var(--ink)}
+button.pri{background:var(--ink);color:var(--bg);padding:8px 16px}
+button.ghost{background:none;color:var(--ink);padding:8px 16px;border-color:var(--line)}
+button.sm{background:none;color:var(--mute);border-color:transparent;padding:2px 8px;font-size:13px}
+button.sm:hover,button.sm.armed{color:var(--red)}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.board{display:grid;grid-template-columns:repeat(7,minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.col{background:var(--sel);border-radius:6px;padding:10px;min-height:120px}
+.col h3{display:flex;justify-content:space-between;font-size:14px}.col h3 span{color:var(--mute);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:4px;padding:10px;margin-bottom:8px}
+.card[data-co=a]{border-left-color:var(--a)}.card[data-co=b]{border-left-color:var(--b)}
+.card b{display:block}.card small{color:var(--mute)}
+select,input,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:7px 9px;width:100%}
+.card select{margin-top:8px;padding:4px 6px;font-size:13px}
+.tw{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-size:13px;font-weight:600}
+tr:last-child td{border-bottom:0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--mute)}
+.dot.a{background:var(--a)}.dot.b{background:var(--b)}
+.empty{color:var(--mute);padding:24px;text-align:center}
+.task{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:4px;margin-bottom:6px}
+.task input{width:auto}.task .t{flex:1}.task.done .t{text-decoration:line-through;color:var(--mute)}
+.late{color:var(--red)}
+.set{max-width:560px;display:grid;gap:12px;margin-bottom:28px}
+.set label,.md label{display:grid;gap:4px;font-weight:600;font-size:14px}
+.ov{position:fixed;inset:0;background:rgba(10,16,22,.55);display:grid;place-items:center;padding:16px;z-index:5}
+.md{background:var(--panel);border-radius:8px;padding:20px;width:min(460px,100%);max-height:100%;overflow:auto;display:grid;gap:12px}
+.row{display:flex;gap:8px;justify-content:flex-end}
+@media(max-width:760px){.app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.co{display:inline-flex;width:auto;margin-right:6px}nav{flex-direction:row;flex-wrap:wrap}}
+#note:empty{display:none}#note{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);background:var(--ink);color:var(--bg);padding:8px 14px;text-align:center;z-index:9}
+
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;margin-bottom:16px}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0}
+.pn p{margin:8px 0 0}
+.br{display:grid;grid-template-columns:minmax(80px,34%) 1fr auto;gap:8px;align-items:center;margin:7px 0;font-size:13px}
+.br span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br i{display:block;height:10px;background:var(--a);border-radius:2px}
+.prog{height:14px;background:var(--sel);border-radius:3px;overflow:hidden;margin-bottom:4px}
+.prog i{display:block;height:100%;background:var(--a)}.prog.warn i{background:var(--b)}
+[hidden]{display:none!important}
+body.ro [data-act^="add"],body.ro [data-act^="edit"]{display:none}
+body.ro select[data-act="stage"],body.ro input[data-act="toggle"]{pointer-events:none;opacity:.6}
+body.ro [data-act="del"],body.nodel [data-act="del"]{display:none}
+.me{margin-top:18px;color:var(--mute);font-size:13px}
+#lerr{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="app"><aside id="side"></aside><main id="main"></main></div>
+<div class="ov" id="login" hidden><div class="md" role="dialog" aria-label="Sign in"><h3>Sign in to the CRM</h3><label>Email<input id="em" type="email" autocomplete="username"></label><label>Password<input id="pw" type="password" autocomplete="current-password"></label><small id="lerr" role="alert"></small><div class="row"><button class="ghost" id="forgot">Forgot password</button><button class="pri" id="go">Sign in</button></div></div></div>
+<div id="note" role="status"></div>
+<script>
+const KEY='crm-v2',STAGES=['Budgetary','Qualify','Propose','Negotiate','Closed-Won','Closed-Lost','Abandoned'],OPEN=STAGES.slice(0,4);
+let S,cur='all',tab='dash',q='',rep='';
+const uid=()=>crypto.randomUUID();
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SUPABASE_URL='https://mverucrctiqfiiqewguw.supabase.co';
+const SUPABASE_KEY='sb_publishable_sZaz-olAC0t8bG7X8HHi2w_1KDcxpsb';
+const EMPTY=()=>({cur:'INR',companies:[],targets:{},people:[],contacts:[],deals:[],tasks:[]});
+const COLS=['contacts','deals','tasks'],LET='abcdefgh';
+let sb=null,me=null,loading=true,base={contacts:{},deals:{},tasks:{}},chain=Promise.resolve(),busy=0;
+const $=id=>document.getElementById(id);
+const note=t=>{const n=$('note');if(n)n.textContent=t||''};
+const msg=e=>/row-level security|permission|42501/i.test((e&&(e.message||e.code))||'')?'You do not have permission to make that change.':'Something went wrong: '+((e&&e.message)||'unknown error');
+const N=v=>v===''||v==null?null:+v;
+const F={
+ contacts:{from:(r,m)=>({id:r.id,co:m[r.company_id],name:r.name,org:r.org||'',email:r.email||'',phone:r.phone||'',notes:r.notes||'',owner:r.owner_id||'',rep:r.rep||''}),
+  to:(x,m)=>({id:x.id,company_id:m[x.co],name:x.name,org:x.org||null,email:x.email||null,phone:x.phone||null,notes:x.notes||null,owner_id:x.owner||null,rep:x.rep||null})},
+ deals:{from:(r,m)=>({id:r.id,co:m[r.company_id],title:r.title,contact:r.contact_id||'',value:+r.value||0,stage:r.stage,rep:r.rep||'',owner:r.owner_id||'',sfa:r.sfa||'',type:r.type||'',source:r.source||'',created:r.created_on||'',qty:r.qty||'',close:r.close_month||'',pw:r.prob_win==null?'':+r.prob_win,pp:r.prob_project==null?'':+r.prob_project,reason:r.reason||'',notes:r.notes||''}),
+  to:(x,m)=>({id:x.id,company_id:m[x.co],contact_id:x.contact||null,title:x.title,value:+x.value||0,stage:x.stage,rep:x.rep||null,owner_id:x.owner||null,sfa:x.sfa||null,type:x.type||null,source:x.source||null,created_on:/^\d{4}-\d{2}-\d{2}$/.test(x.created||'')?x.created:null,qty:x.qty||null,close_month:x.close||null,prob_win:N(x.pw),prob_project:N(x.pp),reason:x.reason||null,notes:x.notes||null})},
+ tasks:{from:(r,m)=>({id:r.id,co:m[r.company_id],title:r.title,due:r.due||'',done:!!r.done,owner:r.owner_id||''}),
+  to:(x,m)=>({id:x.id,company_id:m[x.co],title:x.title,due:x.due||null,done:!!x.done,owner_id:x.owner||null})}
+};
+async function fetchAll(t){let out=[],f=0;for(;;){const r=await sb.from(t).select('*').order('id').range(f,f+999);if(r.error)throw r.error;out=out.concat(r.data);if(r.data.length<1000)break;f+=1000}return out}
+async function loadAll(){
+ const [co,ct,dl,tk,pr]=await Promise.all(['companies','contacts','deals','tasks','profiles'].map(fetchAll));
+ co.sort((a,b)=>a.position-b.position||a.name.localeCompare(b.name));
+ const T=EMPTY();T.companies=co.map((r,i)=>({id:LET[i],uuid:r.id,name:r.name,target:+r.annual_target||0}));
+ const m=Object.fromEntries(T.companies.map(c=>[c.uuid,c.id]));
+ T.contacts=ct.map(r=>F.contacts.from(r,m));T.deals=dl.map(r=>F.deals.from(r,m));T.tasks=tk.map(r=>F.tasks.from(r,m));
+ T.people=pr.map(r=>({id:r.id,name:r.full_name||r.email,role:r.role,manager:r.manager_id,target:+r.annual_target||0}));T.people.forEach(q=>{if(q.target)T.targets[q.name]=q.target});
+ S=T;base={contacts:{},deals:{},tasks:{}};COLS.forEach(c=>S[c].forEach(x=>base[c][x.id]=JSON.stringify(x)));
+}
+async function refresh(){try{await loadAll();sync()}catch(e){note(msg(e))}}
+function save(){chain=chain.then(doSave);return chain}
+async function doSave(){
+ if(!sb||!me)return;const m=Object.fromEntries(S.companies.map(c=>[c.id,c.uuid])),ops=[];
+ for(const c of COLS){const ids=new Set(S[c].map(x=>x.id));
+  for(const x of S[c]){const j=JSON.stringify(x);if(base[c][x.id]!==j)ops.push({c,id:x.id,j,row:F[c].to(x,m)})}
+  for(const id of Object.keys(base[c]))if(!ids.has(id))ops.push({c,id,del:1})}
+ if(!ops.length)return;busy++;
+ try{for(const o of ops){const t=sb.from(o.c),r=o.del?await t.delete().eq('id',o.id):await t.upsert(o.row);if(r.error)throw r.error;if(o.del)delete base[o.c][o.id];else base[o.c][o.id]=o.j}note('')}
+ catch(e){note(msg(e));await refresh()}
+ finally{busy--}
+}
+function sync(){const a=document.activeElement;if(!loading&&a&&a.id==='q'&&$('rows'))$('rows').innerHTML=rows();else render()}
+function showLogin(m){loading=false;render();$('login').hidden=false;$('lerr').textContent=m||''}
+function pwForm(){form('Set a new password',[{k:'p',l:'New password (at least 8 characters)',t:'password'}],{p:''},o=>{if(o.p.length<8)return false;sb.auth.updateUser({password:o.p}).then(r=>{note(r.error?msg(r.error):'Password updated');setTimeout(()=>note(''),3000)})})}
+async function signIn(){
+ const r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+ if(r.error){$('lerr').textContent='Sign in failed: '+r.error.message;return}
+ await start(r.data.user)
+}
+async function start(user){
+ try{const r=await sb.from('profiles').select('id,email,full_name,role,manager_id').eq('id',user.id).single();if(r.error)throw r.error;me=r.data;
+  document.body.classList.toggle('ro',!['admin','manager','sales'].includes(me.role));
+  document.body.classList.toggle('nodel',!['admin','manager'].includes(me.role));
+  $('login').hidden=true;await loadAll();loading=false;render();
+  if(!S.companies.length)note('Your account has no company access yet. Ask an admin to grant access.');
+  setInterval(()=>{if(document.visibilityState==='visible'&&!busy&&!document.querySelector('.ov:not([hidden])'))refresh()},30000);
+ }catch(e){showLogin('Could not load your account: '+msg(e))}
+}
+async function init(){
+ render();
+ $('go').onclick=signIn;$('pw').onkeydown=e=>{if(e.key==='Enter')signIn()};
+ if(!SUPABASE_KEY||!window.supabase){showLogin('Setup needed: the Supabase key is missing in index.html.');return}
+ sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ $('forgot').onclick=async()=>{const em=$('em').value.trim();if(!em){$('lerr').textContent='Enter your email first.';return}
+  const r=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});$('lerr').textContent=r.error?msg(r.error):'Check your email for a reset link.'};
+ sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(pwForm,600);if(ev==='SIGNED_OUT')location.reload()});
+ const s=await sb.auth.getSession();
+ if(s.data.session)await start(s.data.session.user);else showLogin();
+}
+const vis=a=>a.filter(x=>cur==='all'||x.co===cur);
+const coName=id=>(S.companies.find(c=>c.id===id)||{}).name||'';
+const dot=id=>`<span class="dot ${esc(id)}"></span>`;
+const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:S.cur,maximumFractionDigits:0}).format(n||0);
+const cname=id=>(S.contacts.find(c=>c.id===id)||{}).name||'';
+const coOpts=()=>S.companies.map(c=>[c.id,c.name]);
+const defCo=()=>cur==='all'?S.companies[0].id:cur;
+
+function form(title,fields,vals,ok){
+ const m=document.createElement('div');m.className='ov';
+ m.innerHTML=`<div class="md" role="dialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3>${fields.map(f=>`<label>${esc(f.l)}${f.t==='select'?`<select name="${f.k}">${f.o.map(o=>`<option value="${esc(o[0])}"${o[0]==vals[f.k]?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`:f.t==='area'?`<textarea name="${f.k}" rows="3">${esc(vals[f.k])}</textarea>`:`<input name="${f.k}" type="${f.t||'text'}" value="${esc(vals[f.k])}">`}</label>`).join('')}<div class="row"><button class="ghost" data-x>Cancel</button><button class="pri" data-ok>Save</button></div></div>`;
+ document.body.append(m);m.querySelector('input,select').focus();
+ m.onkeydown=e=>{if(e.key==='Escape')m.remove()};
+ m.onclick=e=>{const t=e.target;if(t===m||t.dataset.x!==undefined)m.remove();
+  if(t.dataset.ok!==undefined){const o={};m.querySelectorAll('[name]').forEach(n=>o[n.name]=n.value.trim());if(ok(o)!==false){m.remove();save();render()}}};
+}
+const need=(o,k,msg)=>{if(!o[k]){alert;return false}};
+
+function side(){
+ const cs=[['all','Both companies'],...coOpts()];
+ document.getElementById('side').innerHTML=`<h1>CRM</h1>${cs.map(c=>`<button class="co ${cur===c[0]?'on':''}" data-act="co" data-v="${esc(c[0])}">${esc(c[1])}</button>`).join('')}<nav>${[['dash','Dashboard'],['pipeline','Pipeline'],['contacts','Contacts'],['tasks','Tasks'],['data','Settings and data']].map(t=>`<button class="${tab===t[0]?'on':''}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</nav><div class="me">${esc(me?me.email:'')}<br>${esc(me?me.role:'')}<br><button class="sm" data-act="pw">Change password</button><button class="sm" data-act="out">Sign out</button></div>`;
+}
+function stats(d){
+ const open=d.filter(x=>OPEN.includes(x.stage)),won=d.filter(x=>x.stage==='Closed-Won'),lost=d.filter(x=>x.stage==='Closed-Lost');
+ const sum=a=>a.reduce((s,x)=>s+(+x.value||0),0),rate=won.length+lost.length?Math.round(100*won.length/(won.length+lost.length)):0;
+ return `<div class="stats"><div><b>${money(sum(open))}</b><span>Open pipeline</span></div><div><b>${money(sum(won))}</b><span>Won</span></div><div><b>${rate}%</b><span>Win rate</span></div><div><b>${vis(S.tasks).filter(t=>!t.done).length}</b><span>Open tasks</span></div></div>`;
+}
+function pipeline(){
+ const all=vis(S.deals),reps=[...new Set(all.map(x=>x.rep).filter(Boolean))],d=all.filter(x=>!rep||x.rep===rep).sort((a,b)=>(b.value||0)-(a.value||0));
+ return `<div class="bar"><h2>Pipeline</h2><div class="row"><select id="rep" aria-label="Salesperson" style="width:auto"><option value="">All salespeople</option>${reps.map(r=>`<option${r===rep?' selected':''}>${esc(r)}</option>`).join('')}</select><button class="pri" data-act="addDeal">Add deal</button></div></div>${stats(d)}<div class="board">${STAGES.map(s=>{const L=d.filter(x=>x.stage===s);return `<div class="col"><h3>${s}<span>${L.length}</span></h3>${L.map(x=>`<div class="card" data-co="${esc(x.co)}"><b>${esc(x.title)}</b><small>${esc(cname(x.contact)||'No customer')} · ${money(x.value)}</small><br><small>${esc(x.rep||'')}${x.close?' · closes '+esc(x.close):''}${x.pw!==undefined&&x.pw!==''?' · win '+Math.round(x.pw*100)+'%':''}</small>${cur==='all'?`<br><small>${esc(coName(x.co))}</small>`:''}<select data-act="stage" data-id="${x.id}" aria-label="Stage">${STAGES.map(t=>`<option${t===x.stage?' selected':''}>${t}</option>`).join('')}</select><div><button class="sm" data-act="editDeal" data-id="${x.id}">Edit</button><button class="sm" data-act="del" data-k="deals" data-id="${x.id}">Delete</button></div></div>`).join('')||'<div class="empty">Nothing here yet</div>'}</div>`}).join('')}</div>`;
+}
+const repList=()=>[...new Set(S.deals.map(x=>x.rep).filter(Boolean))];
+const MO=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const short=n=>{n=n||0;return S.cur==='INR'?(n>=1e7?(n/1e7).toFixed(2)+' Cr':n>=1e5?(n/1e5).toFixed(1)+' L':Math.round(n).toLocaleString('en-IN')):new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(n)};
+const pct=(a,b)=>b?Math.round(100*a/b):0;
+const bars=r=>{const m=Math.max(1,...r.map(x=>x[1]));return r.length?r.map(x=>`<div class="br"><span title="${esc(x[0])}">${esc(x[0])}</span><i style="width:${Math.max(2,100*x[1]/m)}%"></i><b>${esc(x[2])}</b></div>`).join(''):'<div class="empty">No data yet</div>'};
+const grp=(a,f)=>{const o={};a.forEach(x=>{const k=f(x)||'Not set';(o[k]=o[k]||[]).push(x)});return o};
+function dash(){
+ const all=vis(S.deals),op=all.filter(x=>OPEN.includes(x.stage)),won=all.filter(x=>x.stage==='Closed-Won'),lost=all.filter(x=>x.stage==='Closed-Lost');
+ const sum=a=>a.reduce((s,x)=>s+(+x.value||0),0),wt=a=>a.reduce((s,x)=>s+(+x.value||0)*(+x.pw||0),0);
+ const tgt=S.companies.filter(c=>cur==='all'||c.id===cur).reduce((s,c)=>s+(+c.target||0),0),ach=pct(sum(won),tgt),tg=S.targets||{};
+ const lab=(L)=>short(sum(L))+' · '+L.length;
+ const st=STAGES.map(s=>{const L=all.filter(x=>x.stage===s);return [s,sum(L),lab(L)]});
+ const mg=grp(op,x=>{const k=String(x.close||'').slice(0,3).toLowerCase();return MO.includes(k)?k:'-'});
+ const mr=[...MO,'-'].filter(k=>mg[k]).map(k=>[k==='-'?'No month or on hold':k[0].toUpperCase()+k.slice(1),sum(mg[k]),lab(mg[k])]);
+ const ty=Object.entries(grp(op,x=>x.type)).map(([k,L])=>[k,sum(L),lab(L)]).sort((a,b)=>b[1]-a[1]);
+ const lr=Object.entries(grp(lost,x=>x.reason)).map(([k,L])=>[k==='Not set'?'No reason given':k,L.length,String(L.length)]).sort((a,b)=>b[1]-a[1]);
+ const top=op.slice().sort((a,b)=>(b.value||0)-(a.value||0)).slice(0,5);
+ const rr=repList().filter(r=>all.some(x=>x.rep===r)).map(r=>{const A=all.filter(x=>x.rep===r),O=A.filter(x=>OPEN.includes(x.stage)),W=A.filter(x=>x.stage==='Closed-Won'),Lo=A.filter(x=>x.stage==='Closed-Lost'),t=+tg[r]||0,w=sum(W),a=pct(w,t);
+  return `<tr><td><b>${esc(r)}</b></td><td>${O.length}</td><td>${short(sum(O))}</td><td>${short(wt(O))}</td><td>${short(w)}</td><td>${pct(W.length,W.length+Lo.length)}%</td><td>${t?short(t):'<small>Set in Settings</small>'}</td><td style="min-width:150px">${t?`<div class="prog${a<50?' warn':''}"><i style="width:${Math.min(100,a)}%"></i></div><small>${a}% won · outlook ${pct(w+wt(O),t)}%</small>`:''}</td></tr>`}).join('');
+ return `<div class="bar"><h2>Dashboard</h2><small>${cur==='all'?'Both companies':esc(coName(cur))} · amounts in ${esc(S.cur)}</small></div>
+ <div class="stats"><div><b>${short(sum(op))}</b><span>Open pipeline · ${op.length} deals</span></div><div><b>${short(wt(op))}</b><span>Weighted by win probability</span></div><div><b>${short(sum(won))}</b><span>Won · ${won.length} deals</span></div><div><b>${pct(won.length,won.length+lost.length)}%</b><span>Win rate, won against lost</span></div><div><b>${vis(S.tasks).filter(t=>!t.done).length}</b><span>Open tasks</span></div></div>
+ <div class="grid2"><div class="pn"><h3>Won against target</h3>${tgt?`<div class="prog${ach<50?' warn':''}"><i style="width:${Math.min(100,ach)}%"></i></div><p><b>${ach}%</b> of the ${short(tgt)} target is won (${short(sum(won))}). Adding the weighted pipeline would reach ${pct(sum(won)+wt(op),tgt)}%.</p>`:'<div class="empty">No target set yet. Add annual targets under Settings and data.</div>'}</div><div class="pn"><h3>Pipeline by stage</h3>${bars(st)}</div></div>
+ <div class="pn" style="margin-bottom:16px"><h3>Sales managers against target</h3><div class="tw"><table><thead><tr><th>Salesperson</th><th>Open deals</th><th>Open pipeline</th><th>Weighted</th><th>Won</th><th>Win rate</th><th>Target</th><th>Progress</th></tr></thead><tbody>${rr||'<tr><td colspan="8" class="empty">No salespeople yet. Add deals with a salesperson name.</td></tr>'}</tbody></table></div></div>
+ <div class="grid2"><div class="pn"><h3>Open pipeline by planned close month</h3>${bars(mr)}</div><div class="pn"><h3>Open pipeline by product type</h3>${bars(ty)}</div><div class="pn"><h3>Largest open deals</h3>${top.map(x=>`<div class="br" style="grid-template-columns:1fr auto"><span>${esc(x.title)}<br><small>${esc(x.stage)} · ${esc(x.rep||'')}</small></span><b>${short(x.value)}</b></div>`).join('')||'<div class="empty">No open deals</div>'}</div><div class="pn"><h3>Why deals were lost</h3>${bars(lr)}</div></div>`;
+}
+function rows(){
+ const L=vis(S.contacts).sort((a,b)=>a.name.localeCompare(b.name)).filter(c=>(c.name+c.email+c.org+c.phone).toLowerCase().includes(q.toLowerCase()));
+ return L.map(c=>`<tr><td>${dot(c.co)}<b>${esc(c.name)}</b>${cur==='all'?`<br><small>${esc(coName(c.co))}</small>`:''}</td><td>${esc(c.org)}</td><td>${esc(c.email)}<br>${esc(c.phone)}</td><td>${esc(c.notes)}</td><td><button class="sm" data-act="editContact" data-id="${c.id}">Edit</button><button class="sm" data-act="del" data-k="contacts" data-id="${c.id}">Delete</button></td></tr>`).join('')||`<tr><td colspan="5" class="empty">No contacts match. Add one to get started.</td></tr>`;
+}
+function contacts(){
+ return `<div class="bar"><h2>Contacts</h2><button class="pri" data-act="addContact">Add contact</button></div><input id="q" placeholder="Search name, company, email or phone" value="${esc(q)}" style="margin-bottom:14px;max-width:420px"><div class="tw"><table><thead><tr><th>Name</th><th>Organization</th><th>Reach</th><th>Notes</th><th></th></tr></thead><tbody id="rows">${rows()}</tbody></table></div>`;
+}
+function tasks(){
+ const today=new Date().toISOString().slice(0,10),L=vis(S.tasks).sort((a,b)=>a.done-b.done||(a.due||'9').localeCompare(b.due||'9'));
+ return `<div class="bar"><h2>Tasks</h2><button class="pri" data-act="addTask">Add task</button></div>${L.map(t=>`<div class="task ${t.done?'done':''}"><input type="checkbox" data-act="toggle" data-id="${t.id}" ${t.done?'checked':''} aria-label="Done"><div class="t">${dot(t.co)}${esc(t.title)}${t.due?` <small class="${!t.done&&t.due<today?'late':''}">Due ${esc(t.due)}</small>`:''}</div><button class="sm" data-act="del" data-k="tasks" data-id="${t.id}">Delete</button></div>`).join('')||'<div class="empty">No tasks. Add one to plan your next follow-up.</div>'}`;
+}
+function data(){
+ const can=me&&['admin','manager'].includes(me.role),adm=me&&me.role==='admin';
+ return `<h2>Settings</h2><div class="set"><h3>Companies and targets</h3>${S.companies.map(c=>`<label>Company name<input id="n-${c.id}" value="${esc(c.name)}" ${adm?'':'disabled'}></label><label>${esc(c.name)} annual target (INR)<input id="t-${c.id}" type="number" value="${c.target||''}" ${adm?'':'disabled'}></label>`).join('')}${S.people.filter(p=>p.role!=='viewer').map(p=>`<label>Annual target for ${esc(p.name)} (INR)<input data-uid="${p.id}" data-t0="${p.target||''}" type="number" value="${p.target||''}" ${can?'':'disabled'}></label>`).join('')}${can?'<div><button class="pri" data-act="saveSet">Save settings</button></div>':'<small>Only admins and managers can change targets.</small>'}</div>
+ <div class="set"><h3>Your access</h3><p>Signed in as ${esc(me?me.email:'')} with the role ${esc(me?me.role:'')}. Companies you can see: ${S.companies.map(c=>esc(c.name)).join(', ')||'none yet'}.</p></div>`;
+}
+function render(){side();document.getElementById('main').innerHTML=loading?'<div class="empty">Loading shared data…</div>':{dash,pipeline,contacts,tasks,data}[tab]()}
+
+const ownerOpts=()=>[['','Unassigned'],...S.people.filter(p=>p.role!=='viewer').map(p=>[p.id,p.name])];
+const defOwner=()=>me&&['manager','sales'].includes(me.role)?me.id:'';
+const ownerRep=(o,old)=>{const p=S.people.find(x=>x.id===o.owner);return p?p.name:(old&&old.owner===o.owner?old.rep||'':'')};
+function dealForm(d){const v=d||{co:defCo(),title:'',contact:'',value:'',stage:STAGES[0],owner:defOwner(),rep:'',sfa:'',type:'',close:'',pw:'',reason:'',notes:''};
+ form(d?'Edit deal':'Add deal',[{k:'title',l:'Deal title'},{k:'co',l:'Company',t:'select',o:coOpts()},{k:'contact',l:'Customer',t:'select',o:[['','None'],...S.contacts.map(c=>[c.id,c.name])]},{k:'value',l:'Value',t:'number'},{k:'stage',l:'Stage',t:'select',o:STAGES.map(s=>[s,s])},{k:'owner',l:'Salesperson',t:'select',o:ownerOpts()},{k:'sfa',l:'SFA number'},{k:'type',l:'Product type'},{k:'close',l:'Planned close month'},{k:'pw',l:'Probability of win (0 to 1)',t:'number'},{k:'reason',l:'Reason won or lost'},{k:'notes',l:'Notes',t:'area'}],v,o=>{if(!o.title)return false;o.value=+o.value||0;o.rep=ownerRep(o,d);o.pw=o.pw===''?'':+o.pw;d?Object.assign(d,o):S.deals.push({id:uid(),...o})})}
+function contactForm(c){const v=c||{co:defCo(),name:'',org:'',email:'',phone:'',notes:'',owner:defOwner(),rep:''};
+ form(c?'Edit contact':'Add contact',[{k:'name',l:'Name'},{k:'co',l:'Company',t:'select',o:coOpts()},{k:'org',l:'Organization'},{k:'email',l:'Email',t:'email'},{k:'phone',l:'Phone'},{k:'notes',l:'Notes',t:'area'},{k:'owner',l:'Owner',t:'select',o:ownerOpts()}],v,o=>{if(!o.name)return false;o.rep=ownerRep(o,c);c?Object.assign(c,o):S.contacts.push({id:uid(),...o})})}
+function taskForm(){form('Add task',[{k:'title',l:'What needs doing'},{k:'co',l:'Company',t:'select',o:coOpts()},{k:'due',l:'Due date',t:'date'},{k:'owner',l:'Assigned to',t:'select',o:ownerOpts()}],{co:defCo(),title:'',due:'',owner:defOwner()},o=>{if(!o.title)return false;S.tasks.push({id:uid(),done:false,...o})})}
+
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+ const find=k=>S[k].find(x=>x.id===id);
+ if(a==='co'){cur=el.dataset.v;render()}
+ else if(a==='tab'){tab=el.dataset.v;render()}
+ else if(a==='addDeal')dealForm();
+ else if(a==='editDeal')dealForm(find('deals'));
+ else if(a==='addContact')contactForm();
+ else if(a==='editContact')contactForm(find('contacts'));
+ else if(a==='addTask')taskForm();
+ else if(a==='toggle'){find('tasks').done=el.checked;save();render()}
+ else if(a==='del'){if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Confirm';setTimeout(()=>{el.classList.remove('armed');el.textContent='Delete'},3000);return}
+  const k=el.dataset.k;S[k]=S[k].filter(x=>x.id!==id);if(k==='contacts')S.deals.forEach(d=>{if(d.contact===id)d.contact=''});save();render()}
+ else if(a==='saveSet'){(async()=>{try{
+  for(const c of S.companies){const n=$('n-'+c.id),t=$('t-'+c.id);if(n&&!n.disabled){const r=await sb.from('companies').update({name:n.value.trim()||c.name,annual_target:+t.value||0}).eq('id',c.uuid);if(r.error)throw r.error}}
+  for(const i of document.querySelectorAll('[data-uid]')){if(i.disabled||String(+i.value||'')===i.dataset.t0)continue;const r=await sb.rpc('set_target',{uid:i.dataset.uid,amount:+i.value||0});if(r.error)throw r.error}
+  await refresh();note('Settings saved');setTimeout(()=>note(''),2500)}catch(e){note(msg(e))}})()}
+ else if(a==='pw')pwForm();
+ else if(a==='out')sb.auth.signOut();
+});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.act==='stage'){S.deals.find(x=>x.id===el.dataset.id).stage=el.value;save();render()}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;document.getElementById('rows').innerHTML=rows()}});
+document.addEventListener('change',e=>{if(e.target.id==='rep'){rep=e.target.value;render()}});
+S=EMPTY();init();
+</script>
+</body>
+</html>
