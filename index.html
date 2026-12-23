@@ -138,7 +138,7 @@ const F={
  qitems:{from:r=>({id:r.id,desc:r.description||'',hsn:r.hsn||'',qty:+r.qty,unit:r.unit||'',rate:+r.rate,disc:+r.discount_pct||0,tax:+r.tax_pct||0})},
  docs:{from:(r,m)=>({id:r.id,co:m[r.company_id],cat:r.category,title:r.title,desc:r.description||'',version:r.version||'',path:r.file_path,fname:r.file_name,mime:r.mime_type||'',size:+r.size_bytes||0,auto:!!r.auto_attach,at:r.created_at})}
 };
-async function fetchAll(t){let out=[],f=0;for(;;){const r=await sb.from(t).select('*').order('id').range(f,f+999);if(r.error)throw r.error;out=out.concat(r.data);if(r.data.length<1000)break;f+=1000}return out}
+async function fetchAll(t){let out=[],f=0;for(;;){const r=await (t==='quote_documents'?sb.from(t).select('*').order('quote_id').order('document_id'):sb.from(t).select('*').order('id')).range(f,f+999);if(r.error)throw r.error;out=out.concat(r.data);if(r.data.length<1000)break;f+=1000}return out}
 async function loadAll(){
  const [co,ct,dl,tk,pr,vs,qs,qi,dc,qd]=await Promise.all(['companies','contacts','deals','tasks','profiles','visits','quotes','quote_items','documents','quote_documents'].map(fetchAll));
  co.sort((a,b)=>a.position-b.position||a.name.localeCompare(b.name));
