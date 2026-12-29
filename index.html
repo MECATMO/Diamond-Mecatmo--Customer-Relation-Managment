@@ -99,7 +99,7 @@ tr:last-child td{border-bottom:0}
 .md.big{width:min(1020px,100%)}.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.g2 .span{grid-column:1/-1}
 .qi{min-width:820px}.qi td{padding:6px}.qi input,.qi textarea{padding:5px 7px}.r{text-align:right}
 .tot{margin-left:auto;min-width:300px;width:auto}.tot td{padding:4px 8px;border:0}
-body.ro select[data-act="qstatus"]{pointer-events:none;opacity:.6}body.nodel [data-act="addDoc"],body.nodel [data-act="editDocDel"]{display:none}body.ro [data-act="qdel"],body.nodel [data-act="qdel"]{display:none}
+body.ro select[data-act="qstatus"]{pointer-events:none;opacity:.6}body.notadmin [data-act="editPerson"],body.notadmin [data-act="addInvite"],body.nodel [data-act="addDoc"],body.nodel [data-act="editDocDel"]{display:none}body.ro [data-act="qdel"],body.nodel [data-act="qdel"]{display:none}
 body.ro [data-act^="add"],body.ro [data-act^="edit"]{display:none}
 body.ro select[data-act="stage"],body.ro input[data-act="toggle"]{pointer-events:none;opacity:.6}
 body.ro [data-act="del"],body.nodel [data-act="del"]{display:none}
@@ -123,7 +123,7 @@ const COLS=['contacts','deals','tasks','visits'],LET='abcdefgh';
 let sb=null,me=null,loading=true,base={contacts:{},deals:{},tasks:{},visits:{}},chain=Promise.resolve(),busy=0;
 const $=id=>document.getElementById(id);
 const note=t=>{const n=$('note');if(n)n.textContent=t||''};
-const msg=e=>/row-level security|permission|42501/i.test((e&&(e.message||e.code))||'')?'You do not have permission to make that change.':'Something went wrong: '+((e&&e.message)||'unknown error');
+const msg=e=>/duplicate key|unique constraint/i.test((e&&e.message)||'')?'That value is already used, for example the same Sales person ID.':/row-level security|permission|42501/i.test((e&&(e.message||e.code))||'')?'You do not have permission to make that change.':'Something went wrong: '+((e&&e.message)||'unknown error');
 const N=v=>v===''||v==null?null:+v;
 const F={
  contacts:{from:(r,m)=>({id:r.id,co:m[r.company_id],name:r.name,org:r.org||'',email:r.email||'',phone:r.phone||'',notes:r.notes||'',owner:r.owner_id||'',rep:r.rep||'',address:r.address||'',lat:r.lat,lng:r.lng,gstin:r.gstin||''}),
@@ -145,7 +145,7 @@ async function loadAll(){
  const T=EMPTY();T.companies=co.map((r,i)=>({id:LET[i],uuid:r.id,name:r.name,target:+r.annual_target||0,legal:r.legal_name||'',address:r.address||'',gstin:r.gstin||'',phone:r.phone||'',email:r.email||'',prefix:r.quote_prefix||'',terms:r.quote_terms||'',bank:r.bank_details||''}));
  const m=Object.fromEntries(T.companies.map(c=>[c.uuid,c.id]));
  T.contacts=ct.map(r=>F.contacts.from(r,m));T.deals=dl.map(r=>F.deals.from(r,m));T.tasks=tk.map(r=>F.tasks.from(r,m));T.visits=vs.map(r=>F.visits.from(r,m));T.quotes=qs.map(r=>F.quotes.from(r,m));T.docs=dc.map(r=>F.docs.from(r,m));const qm=Object.fromEntries(T.quotes.map(x=>[x.id,x]));qi.sort((a,b)=>a.pos-b.pos).forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].items.push(F.qitems.from(r))});qd.forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].docs.push(r.document_id)});
- T.people=pr.map(r=>({id:r.id,name:r.full_name||r.email,role:r.role,manager:r.manager_id,target:+r.annual_target||0}));T.people.forEach(q=>{if(q.target)T.targets[q.name]=q.target});
+ T.people=pr.map(r=>({id:r.id,name:r.full_name||r.email,role:r.role,manager:r.manager_id,target:+r.annual_target||0,email:r.email||'',eid:r.employee_id||'',phone:r.phone||'',desig:r.designation||'',terr:r.territory||'',joined:r.joined_on||'',active:r.active!==false}));T.people.forEach(q=>{if(q.target)T.targets[q.name]=q.target});
  S=T;base={contacts:{},deals:{},tasks:{},visits:{}};COLS.forEach(c=>S[c].forEach(x=>base[c][x.id]=JSON.stringify(x)));
 }
 async function refresh(){try{await loadAll();sync()}catch(e){note(msg(e))}}
@@ -162,17 +162,18 @@ async function doSave(){
 }
 function sync(){if(tab==='map'&&!loading)return;const a=document.activeElement;if(!loading&&a&&a.id==='q'&&$('rows'))$('rows').innerHTML=rows();else if(!loading&&a&&a.id==='pq'&&$('pbody'))$('pbody').innerHTML=pbody(pdeals());else if(!loading&&a&&a.id==='qq'&&$('qbody'))$('qbody').innerHTML=qrows();else render()}
 function showLogin(m){loading=false;render();$('login').hidden=false;$('lerr').textContent=m||''}
-function pwForm(){form('Set a new password',[{k:'p',l:'New password (at least 8 characters)',t:'password'}],{p:''},o=>{if(o.p.length<8)return false;sb.auth.updateUser({password:o.p}).then(r=>{note(r.error?msg(r.error):'Password updated');setTimeout(()=>note(''),3000)})})}
+function pwForm(){form('Set a new password',[{k:'p',l:'New password (at least 8 characters)',t:'password'}],{p:''},o=>{if(o.p.length<8){note('Use at least 8 characters.');return false}sb.auth.updateUser({password:o.p}).then(async r=>{if(r.error){note(msg(r.error));return}if(me&&me.mustChange){await sb.rpc('clear_must_change_pw');me.mustChange=false}note('Password updated');setTimeout(()=>note(''),3000)})})}
 async function signIn(){
  const r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
  if(r.error){$('lerr').textContent='Sign in failed: '+r.error.message;return}
  await start(r.data.user)
 }
 async function start(user){
- try{const r=await sb.from('profiles').select('id,email,full_name,role,manager_id').eq('id',user.id).single();if(r.error)throw r.error;me=r.data;
+ try{const r=await sb.from('profiles').select('id,email,full_name,role,manager_id,employee_id,phone,designation,territory,active,must_change_pw').eq('id',user.id).single();if(r.error)throw r.error;me=r.data;
   document.body.classList.toggle('ro',!['admin','manager','sales'].includes(me.role));
-  document.body.classList.toggle('nodel',!['admin','manager'].includes(me.role));
-  $('login').hidden=true;await loadAll();loading=false;render();
+  document.body.classList.toggle('nodel',!['admin','manager'].includes(me.role));document.body.classList.toggle('notadmin',me.role!=='admin');
+  if(me.active===false){showLogin('Your account is switched off. Please contact an admin.');return}
+  $('login').hidden=true;await loadAll();loading=false;render();if(me.must_change_pw){me.mustChange=true;setTimeout(pwForm,500)}
   if(!S.companies.length)note('Your account has no company access yet. Ask an admin to grant access.');
   setInterval(()=>{if(document.visibilityState==='visible'&&!busy&&!document.querySelector('.ov:not([hidden])'))refresh()},30000);
  }catch(e){showLogin('Could not load your account: '+msg(e))}
@@ -208,7 +209,7 @@ const need=(o,k,msg)=>{if(!o[k]){alert;return false}};
 
 function side(){
  const cs=[['all','Both companies'],...coOpts()];
- document.getElementById('side').innerHTML=`<h1>Mecatmo · Diamond</h1><span class="sub">Sales CRM</span>${cs.map(c=>`<button class="co ${cur===c[0]?'on':''}" data-act="co" data-v="${esc(c[0])}">${esc(c[1])}</button>`).join('')}<nav>${[['dash','Dashboard'],['pipeline','Pipeline'],['quotes','Quotes'],['docs','Documents'],['contacts','Contacts'],['visits','Field visits'],['map','Map'],['tasks','Tasks'],['data','Settings and data']].map(t=>`<button class="${tab===t[0]?'on':''}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</nav><div class="me">${esc(me?me.email:'')}<br>${esc(me?me.role:'')}<br><button class="sm" data-act="pw">Change password</button><button class="sm" data-act="out">Sign out</button></div>`;
+ document.getElementById('side').innerHTML=`<h1>Mecatmo · Diamond</h1><span class="sub">Sales CRM</span>${cs.map(c=>`<button class="co ${cur===c[0]?'on':''}" data-act="co" data-v="${esc(c[0])}">${esc(c[1])}</button>`).join('')}<nav>${[['dash','Dashboard'],['pipeline','Pipeline'],['quotes','Quotes'],['docs','Documents'],['contacts','Contacts'],['visits','Field visits'],['map','Map'],['tasks','Tasks'],['team','Team'],['data','Settings and data']].map(t=>`<button class="${tab===t[0]?'on':''}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</nav><div class="me">${esc(me?me.email:'')}<br>${esc(me?me.role:'')}<br><button class="sm" data-act="pw">Change password</button><button class="sm" data-act="out">Sign out</button></div>`;
 }
 const sum=a=>a.reduce((s,x)=>s+(+x.value||0),0),wt=a=>a.reduce((s,x)=>s+(+x.value||0)*(+x.pw||0),0);
 const repList=()=>[...new Set(S.deals.map(x=>x.rep).filter(Boolean))];
@@ -256,7 +257,7 @@ function dash(){
  const lr=Object.entries(grp(lost,x=>x.reason)).map(([k,L])=>[k==='Not set'?'No reason given':k,L.length,String(L.length),'#dc2626']).sort((a,b)=>b[1]-a[1]).slice(0,7);
  const nTot=all.length||1,seg=[[won.length,'#16a34a','Won'],[op.length,'#2563eb','Open'],[lost.length,'#dc2626','Lost'],[ab.length,'#94a3b8','Abandoned']];
  const top=op.slice().sort((a,b)=>(b.value||0)-(a.value||0)).slice(0,6);
- const rr=repList().filter(r=>all.some(x=>x.rep===r)).map(r=>{const A=all.filter(x=>x.rep===r),O=A.filter(x=>OPEN.includes(x.stage)),W=A.filter(x=>x.stage==='Closed-Won'),Lo=A.filter(x=>x.stage==='Closed-Lost'),t=+tg[r]||0,w=sum(W),a=pct(w,t);return {r,O,W,Lo,t,w,a}}).sort((x,y)=>y.w-x.w).map(x=>`<tr><td><span class="av">${esc(ini(x.r))}</span> <b>${esc(x.r)}</b></td><td>${x.O.length}</td><td>${short(sum(x.O))}</td><td>${short(wt(x.O))}</td><td>${short(x.w)}</td><td>${pct(x.W.length,x.W.length+x.Lo.length)}%</td><td>${x.t?short(x.t):'<small>Set in Settings</small>'}</td><td style="min-width:160px">${x.t?`<div class="prog${x.a<50?' warn':''}"><i style="width:${Math.min(100,x.a)}%"></i></div><small>${x.a}% won · outlook ${pct(x.w+wt(x.O),x.t)}%</small>`:''}</td></tr>`).join('');
+ const rr=repList().filter(r=>all.some(x=>x.rep===r)).map(r=>{const A=all.filter(x=>x.rep===r),O=A.filter(x=>OPEN.includes(x.stage)),W=A.filter(x=>x.stage==='Closed-Won'),Lo=A.filter(x=>x.stage==='Closed-Lost'),t=+tg[r]||0,w=sum(W),a=pct(w,t);return {r,O,W,Lo,t,w,a}}).sort((x,y)=>y.w-x.w).map(x=>`<tr><td><span class="av">${esc(ini(x.r))}</span> <b>${esc(x.r)}</b>${(()=>{const pp=S.people.find(z=>z.name===x.r);return pp&&pp.eid?` <small style="color:var(--mute)">${esc(pp.eid)}</small>`:''})()}</td><td>${x.O.length}</td><td>${short(sum(x.O))}</td><td>${short(wt(x.O))}</td><td>${short(x.w)}</td><td>${pct(x.W.length,x.W.length+x.Lo.length)}%</td><td>${x.t?short(x.t):'<small>Set in Settings</small>'}</td><td style="min-width:160px">${x.t?`<div class="prog${x.a<50?' warn':''}"><i style="width:${Math.min(100,x.a)}%"></i></div><small>${x.a}% won · outlook ${pct(x.w+wt(x.O),x.t)}%</small>`:''}</td></tr>`).join('');
  const cmp=cur==='all'&&S.companies.length>1?`<div class="pn"><h3>Company comparison</h3><div class="tw" style="box-shadow:none"><table style="min-width:420px"><thead><tr><th>Company</th><th>Open</th><th>Pipeline</th><th>Won</th><th>Win rate</th><th>Target</th></tr></thead><tbody>${S.companies.map(c=>{const A=S.deals.filter(x=>x.co===c.id),O=A.filter(x=>OPEN.includes(x.stage)),W=A.filter(x=>x.stage==='Closed-Won'),Lo=A.filter(x=>x.stage==='Closed-Lost');return `<tr><td><span class="dot ${esc(c.id)}"></span><b>${esc(c.name)}</b></td><td>${O.length}</td><td>${short(sum(O))}</td><td>${short(sum(W))}</td><td>${pct(W.length,W.length+Lo.length)}%</td><td>${c.target?pct(sum(W),c.target)+'%':'–'}</td></tr>`}).join('')}</tbody></table></div></div>`:'';
  const tl=tk.slice().sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')).slice(0,6).map(t=>`<div class="br" style="grid-template-columns:1fr auto"><span>${esc(t.title)}</span><b class="${t.due&&t.due<today?'late':''}">${esc(t.due||'No date')}</b></div>`).join('')||'<div class="empty">No open tasks</div>';
  return `<div class="bar"><h2>Dashboard</h2><small>${cur==='all'?'Both companies':esc(coName(cur))} · amounts in ${esc(S.cur)}</small></div>
@@ -441,7 +442,7 @@ function printQ(q){
  .box{margin-top:12px}.sig{margin-top:36px;text-align:right}.np{margin-bottom:12px;padding:8px 16px;font-size:14px;cursor:pointer}@media print{.np{display:none}}</style></head><body>
  <button class="np" onclick="window.print()">Print or save as PDF</button>
  <div class="top"><div><h1>${esc(c.legal||c.name||'')}</h1>${br(c.address)}<br>${c.gstin?'GSTIN: '+esc(c.gstin)+'<br>':''}${c.phone?'Phone: '+esc(c.phone)+' ':''}${c.email?'Email: '+esc(c.email):''}</div><div><div class="ti">QUOTATION</div><div class="r">No: <b>${esc(q.no)}</b>${q.rev?' Rev '+q.rev:''}<br>Date: ${dmy(q.date)}${q.valid?'<br>Valid until: '+dmy(q.valid):''}</div></div></div>
- <div class="meta"><div><b>To</b><br><b>${esc(q.cname)}</b><br>${br(q.caddr)}${q.cgst?'<br>GSTIN: '+esc(q.cgst):''}</div><div class="r">${q.rep?'Prepared by: '+esc(q.rep):''}</div></div>
+ <div class="meta"><div><b>To</b><br><b>${esc(q.cname)}</b><br>${br(q.caddr)}${q.cgst?'<br>GSTIN: '+esc(q.cgst):''}</div><div class="r">${(()=>{const pp=S.people.find(z=>z.id===q.owner);return q.rep?'Prepared by: '+esc(q.rep)+(pp&&pp.eid?' ('+esc(pp.eid)+')':'')+(pp&&pp.phone?'<br>'+esc(pp.phone):''):''})()}</div></div>
  ${q.subject?`<p><b>Subject:</b> ${esc(q.subject)}</p>`:''}
  <table><thead><tr><th>#</th><th>Description</th><th>HSN or SAC</th><th class="r">Qty</th><th>Unit</th><th class="r">Rate</th><th class="r">Disc %</th>${q.tax==='none'?'':'<th class="r">Tax</th>'}<th class="r">Amount</th></tr></thead><tbody>${rows}</tbody></table>
  <table class="tot"><tr><td>Subtotal</td><td class="r">${f2(t.sub)}</td></tr>${q.tax==='intra'?`<tr><td>CGST</td><td class="r">${f2(t.half)}</td></tr><tr><td>SGST</td><td class="r">${f2(t.half)}</td></tr>`:q.tax==='inter'?`<tr><td>IGST</td><td class="r">${f2(t.tax)}</td></tr>`:''}<tr><td>Round off</td><td class="r">${f2(t.round)}</td></tr><tr><td>Grand total (INR)</td><td class="r">${f2(t.grand)}</td></tr></table>
@@ -516,6 +517,63 @@ function qDocsModal(q){
  m.onclick=e=>{if(e.target===m||e.target.dataset.x!==undefined)m.remove()};m.onkeydown=e=>{if(e.key==='Escape')m.remove()};
  document.body.append(m);
 }
+const ROLES=[['admin','Admin'],['manager','Sales manager'],['sales','Sales engineer'],['viewer','Viewer (read only)']];
+const roleName=r=>(ROLES.find(x=>x[0]===r)||[r,r])[1];
+function teamTab(){
+ const P=S.people.slice().sort((a,b)=>a.name.localeCompare(b.name)),adm=me&&me.role==='admin';
+ const act=P.filter(p=>p.active!==false);
+ return `<div class="bar"><h2>Team</h2><button class="pri" data-act="addInvite">Invite person</button></div>
+ <div class="kpis">${kpi('People',P.length,act.length+' active','#2563eb')}${kpi('Sales managers',P.filter(p=>p.role==='manager').length,'','#7c3aed')}${kpi('Sales engineers',P.filter(p=>p.role==='sales').length,'','#0f766e')}${kpi('Admins',P.filter(p=>p.role==='admin').length,'','#d97706')}</div>
+ ${adm?'<p style="color:var(--mute);margin:0 0 14px">Use Invite person to give someone access. Each person signs in with their own email and password and only sees their own data (managers also see their team).</p>':''}
+ <div class="tw"><table><thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Designation</th><th>Territory</th><th>Phone</th><th>Reports to</th><th>Status</th><th>Open deals</th><th>Won</th><th></th></tr></thead><tbody>${P.map(p=>{const D=S.deals.filter(d=>d.owner===p.id||(!d.owner&&d.rep===p.name)),mg=S.people.find(x=>x.id===p.manager);return `<tr><td><b>${esc(p.eid||'–')}</b></td><td><b>${esc(p.name)}</b><br><small>${esc(p.email)}</small></td><td>${esc(roleName(p.role))}</td><td>${esc(p.desig)}</td><td>${esc(p.terr)}</td><td>${esc(p.phone)}</td><td>${esc(mg?mg.name:'')}</td><td>${p.active===false?'<span class="chip" style="background:#fee2e2;color:#b91c1c">Inactive</span>':'<span class="chip" style="background:#dcfce7;color:#15803d">Active</span>'}</td><td>${D.filter(d=>OPEN.includes(d.stage)).length}</td><td>${short(sum(D.filter(d=>d.stage==='Closed-Won')))}</td><td><button class="sm" data-act="editPerson" data-id="${p.id}">Edit</button></td></tr>`}).join('')||'<tr><td colspan="11" class="empty">No people to show.</td></tr>'}</tbody></table></div>`;
+}
+function personForm(p){
+ if(!p)return;
+ const self=p.id===me.id,mgrs=S.people.filter(x=>['manager','admin'].includes(x.role)&&x.id!==p.id);
+ const nums=S.people.map(x=>/^S(\d+)$/i.exec(x.eid||'')).filter(Boolean).map(m=>+m[1]),next='S'+String((nums.length?Math.max(...nums):0)+1).padStart(3,'0');
+ form('Edit '+p.name,[{k:'eid',l:'Sales person ID'},{k:'name',l:'Full name (keep the Excel spelling for salespeople)'},{k:'role',l:'Role',t:'select',o:ROLES},{k:'manager',l:'Reports to',t:'select',o:[['','Nobody'],...mgrs.map(x=>[x.id,x.name])]},{k:'desig',l:'Designation'},{k:'terr',l:'Territory or region'},{k:'phone',l:'Phone'},{k:'joined',l:'Joining date',t:'date'},{k:'active',l:'Status',t:'select',o:[['yes','Active'],['no','Inactive (cannot sign in or be given deals)']]}],
+  {eid:p.eid||next,name:p.name,role:p.role,manager:p.manager||'',desig:p.desig||'',terr:p.terr||'',phone:p.phone||'',joined:p.joined||'',active:p.active===false?'no':'yes'},o=>{
+  if(!o.name)return false;
+  if(o.eid&&S.people.some(x=>x.id!==p.id&&(x.eid||'').toLowerCase()===o.eid.toLowerCase())){note('That Sales person ID is already used.');return false}
+  savePerson(p,self?Object.assign({},o,{role:p.role,active:'yes'}):o)})
+}
+async function savePerson(p,o){
+ busy++;
+ try{
+  let r=await sb.from('profiles').update({employee_id:o.eid||null,full_name:o.name,role:o.role,manager_id:o.manager||null,designation:o.desig||null,territory:o.terr||null,phone:o.phone||null,joined_on:o.joined||null,active:o.active!=='no'}).eq('id',p.id);
+  if(r.error)throw r.error;
+  if(o.name!==p.name){await sb.from('deals').update({rep:o.name}).eq('owner_id',p.id);await sb.from('contacts').update({rep:o.name}).eq('owner_id',p.id)}
+  await refresh();note('Saved.');setTimeout(()=>note(''),2500)
+ }catch(e){note(msg(e))}finally{busy--}
+}
+const genPw=()=>{const a='abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789',r=new Uint32Array(10);crypto.getRandomValues(r);return Array.from(r,x=>a[x%a.length]).join('')};
+function inviteForm(){
+ const nums=S.people.map(x=>/^S(\d+)$/i.exec(x.eid||'')).filter(Boolean).map(m=>+m[1]),next='S'+String((nums.length?Math.max(...nums):0)+1).padStart(3,'0');
+ const mgrs=S.people.filter(x=>['manager','admin'].includes(x.role)&&x.active!==false);
+ form('Invite a person',[{k:'name',l:'Full name (for Excel salespeople, the same spelling as in Excel)'},{k:'email',l:'Email address (their login)',t:'email'},{k:'eid',l:'Sales person ID'},{k:'role',l:'Role',t:'select',o:ROLES},{k:'manager',l:'Reports to',t:'select',o:[['','Nobody'],...mgrs.map(x=>[x.id,x.name])]},{k:'comp',l:'Company access',t:'select',o:[...coOpts(),['both','Both companies']]},{k:'desig',l:'Designation'},{k:'terr',l:'Territory or region'},{k:'phone',l:'Phone'},{k:'mode',l:'How to give access',t:'select',o:[['password','Create the login with a temporary password (works straight away)'],['invite','Send an email invitation (needs your own email service set up in Supabase)']]},{k:'pw',l:'Temporary password (used when creating with a password)'}],
+  {name:'',email:'',eid:next,role:'sales',manager:me.role==='manager'?me.id:'',comp:S.companies[0]?S.companies[0].id:'both',desig:'',terr:'',phone:'',mode:'password',pw:genPw()},o=>{
+  if(!o.name||!/^\S+@\S+\.\S+$/.test(o.email)){note('Enter the full name and a valid email address.');return false}
+  if(o.mode==='password'&&o.pw.length<8){note('The temporary password needs at least 8 characters.');return false}
+  if(o.eid&&S.people.some(x=>(x.eid||'').toLowerCase()===o.eid.toLowerCase())){note('That Sales person ID is already used.');return false}
+  note('');inviteUser(o)})
+}
+async function inviteUser(o){
+ note('Creating the login…');busy++;
+ try{
+  const cos=o.comp==='both'?S.companies.map(c=>c.uuid):[(S.companies.find(c=>c.id===o.comp)||{}).uuid];
+  const r=await sb.functions.invoke('invite-user',{body:{email:o.email,full_name:o.name,role:o.role,manager_id:o.manager||null,company_ids:cos,employee_id:o.eid||null,designation:o.desig||null,territory:o.terr||null,phone:o.phone||null,mode:o.mode,password:o.mode==='password'?o.pw:null,redirect_to:location.origin+location.pathname}});
+  if(r.error){let m=r.error.message;try{const b=await r.error.context.json();if(b&&b.error)m=b.error}catch(_){}throw new Error(m)}
+  if(r.data&&r.data.error)throw new Error(r.data.error);
+  await refresh();
+  if(o.mode==='password'){note('');showCred(o.name,o.email,o.pw)}else{note('Invitation email sent to '+o.email+'.');setTimeout(()=>note(''),5000)}
+ }catch(e){note('Could not invite: '+e.message)}finally{busy--}
+}
+function showCred(name,email,pw){
+ const m=document.createElement('div');m.className='ov';
+ m.innerHTML=`<div class="md" role="dialog" aria-label="Login created"><h3>Login created for ${esc(name)}</h3><p style="margin:0">Give these details to ${esc(name)}. They will be asked to choose their own password the first time they sign in.</p><div class="banner">Web address: <b>${esc(location.origin)}</b><br>Email: <b>${esc(email)}</b><br>Temporary password: <b>${esc(pw)}</b></div><small style="color:var(--mute)">This password is shown only now. Share it privately, not in a group chat.</small><div class="row"><button class="ghost" data-copy>Copy details</button><button class="pri" data-x>Done</button></div></div>`;
+ m.onclick=e=>{const t=e.target;if(t===m||t.dataset.x!==undefined)m.remove();else if(t.dataset.copy!==undefined){try{navigator.clipboard.writeText('Web address: '+location.origin+'\nEmail: '+email+'\nTemporary password: '+pw);note('Copied.');setTimeout(()=>note(''),1500)}catch(_){}}};
+ document.body.append(m);
+}
 function rows(){
  const L=vis(S.contacts).sort((a,b)=>a.name.localeCompare(b.name)).filter(c=>(c.name+c.email+c.org+c.phone).toLowerCase().includes(q.toLowerCase()));
  return L.map(c=>`<tr><td>${dot(c.co)}<b>${esc(c.name)}</b>${cur==='all'?`<br><small>${esc(coName(c.co))}</small>`:''}</td><td>${esc(c.org)}</td><td>${esc(c.email)}<br>${esc(c.phone)}</td><td>${esc(c.notes)}</td><td>${locCell(c)}</td><td><button class="sm" data-act="editContact" data-id="${c.id}">Edit</button><button class="sm" data-act="del" data-k="contacts" data-id="${c.id}">Delete</button></td></tr>`).join('')||`<tr><td colspan="6" class="empty">No contacts match. Add one to get started.</td></tr>`;
@@ -529,12 +587,12 @@ function tasks(){
 }
 function data(){
  const can=me&&['admin','manager'].includes(me.role),adm=me&&me.role==='admin';
- return `<h2>Settings</h2><div class="set"><h3>Companies and targets</h3>${S.companies.map(c=>`<label>Company name<input id="n-${c.id}" value="${esc(c.name)}" ${adm?'':'disabled'}></label><label>${esc(c.name)} annual target (INR)<input id="t-${c.id}" type="number" value="${c.target||''}" ${adm?'':'disabled'}></label>${cdet(c,adm)}`).join('')}${S.people.filter(p=>p.role!=='viewer').map(p=>`<label>Annual target for ${esc(p.name)} (INR)<input data-uid="${p.id}" data-t0="${p.target||''}" type="number" value="${p.target||''}" ${can?'':'disabled'}></label>`).join('')}${can?'<div><button class="pri" data-act="saveSet">Save settings</button></div>':'<small>Only admins and managers can change targets.</small>'}</div>
+ return `<h2>Settings</h2><div class="set"><h3>Companies and targets</h3>${S.companies.map(c=>`<label>Company name<input id="n-${c.id}" value="${esc(c.name)}" ${adm?'':'disabled'}></label><label>${esc(c.name)} annual target (INR)<input id="t-${c.id}" type="number" value="${c.target||''}" ${adm?'':'disabled'}></label>${cdet(c,adm)}`).join('')}${S.people.filter(p=>p.role!=='viewer').map(p=>`<label>Annual target for ${esc(p.name)}${p.eid?' ('+esc(p.eid)+')':''} (INR)<input data-uid="${p.id}" data-t0="${p.target||''}" type="number" value="${p.target||''}" ${can?'':'disabled'}></label>`).join('')}${can?'<div><button class="pri" data-act="saveSet">Save settings</button></div>':'<small>Only admins and managers can change targets.</small>'}</div>
  <div class="set"><h3>Your access</h3><p>Signed in as ${esc(me?me.email:'')} with the role ${esc(me?me.role:'')}. Companies you can see: ${S.companies.map(c=>esc(c.name)).join(', ')||'none yet'}.</p></div>`;
 }
-function render(){side();document.getElementById('main').innerHTML=loading?'<div class="empty">Loading shared data…</div>':{dash,pipeline,quotes:quotesTab,docs:docsTab,contacts,visits:visitsTab,map:mapTab,tasks,data}[tab]();if(!loading&&tab==='map')setTimeout(drawMap,0)}
+function render(){side();document.getElementById('main').innerHTML=loading?'<div class="empty">Loading shared data…</div>':{dash,pipeline,quotes:quotesTab,docs:docsTab,team:teamTab,contacts,visits:visitsTab,map:mapTab,tasks,data}[tab]();if(!loading&&tab==='map')setTimeout(drawMap,0)}
 
-const ownerOpts=()=>[['','Unassigned'],...S.people.filter(p=>p.role!=='viewer').map(p=>[p.id,p.name])];
+const ownerOpts=()=>[['','Unassigned'],...S.people.filter(p=>p.role!=='viewer'&&p.active!==false).map(p=>[p.id,p.name+(p.eid?' ('+p.eid+')':'')])];
 const defOwner=()=>me&&['manager','sales'].includes(me.role)?me.id:'';
 const ownerRep=(o,old)=>{const p=S.people.find(x=>x.id===o.owner);return p?p.name:(old&&old.owner===o.owner?old.rep||'':'')};
 function dealForm(d){const v=d||{co:defCo(),title:'',contact:'',value:'',stage:STAGES[0],owner:defOwner(),rep:'',sfa:'',type:'',close:'',pw:'',reason:'',notes:''};
@@ -567,6 +625,8 @@ document.addEventListener('click',e=>{
  else if(a==='editQuoteRevise')reviseQuote(find('quotes'));
  else if(a==='qdocs')qDocsModal(find('quotes'));
  else if(a==='docOpen')openDoc(id);
+ else if(a==='editPerson')personForm(S.people.find(x=>x.id===id));
+ else if(a==='addInvite')inviteForm();
  else if(a==='addDoc')docForm();
  else if(a==='editDocDel'){if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Confirm';setTimeout(()=>{el.classList.remove('armed');el.textContent='Delete'},3000);return}delDoc(id)}
  else if(a==='qprint')printQ(find('quotes'));
