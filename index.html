@@ -7,6 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{--bg:#fff;--panel:#fff;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--sel:#f1f5f9;--a:#0f766e;--b:#d97706;--red:#dc2626;--brand:#2563eb;--shadow:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.05);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -128,8 +129,8 @@ const N=v=>v===''||v==null?null:+v;
 const F={
  contacts:{from:(r,m)=>({id:r.id,co:m[r.company_id],name:r.name,org:r.org||'',email:r.email||'',phone:r.phone||'',notes:r.notes||'',owner:r.owner_id||'',rep:r.rep||'',address:r.address||'',lat:r.lat,lng:r.lng,gstin:r.gstin||''}),
   to:(x,m)=>({id:x.id,company_id:m[x.co],name:x.name,org:x.org||null,email:x.email||null,phone:x.phone||null,notes:x.notes||null,owner_id:x.owner||null,rep:x.rep||null,address:x.address||null,lat:N(x.lat),lng:N(x.lng),gstin:x.gstin||null})},
- deals:{from:(r,m)=>({id:r.id,co:m[r.company_id],title:r.title,contact:r.contact_id||'',value:+r.value||0,stage:r.stage,rep:r.rep||'',owner:r.owner_id||'',sfa:r.sfa||'',type:r.type||'',source:r.source||'',created:r.created_on||'',qty:r.qty||'',close:r.close_month||'',pw:r.prob_win==null?'':+r.prob_win,pp:r.prob_project==null?'':+r.prob_project,reason:r.reason||'',notes:r.notes||''}),
-  to:(x,m)=>({id:x.id,company_id:m[x.co],contact_id:x.contact||null,title:x.title,value:+x.value||0,stage:x.stage,rep:x.rep||null,owner_id:x.owner||null,sfa:x.sfa||null,type:x.type||null,source:x.source||null,created_on:/^\d{4}-\d{2}-\d{2}$/.test(x.created||'')?x.created:null,qty:x.qty||null,close_month:x.close||null,prob_win:N(x.pw),prob_project:N(x.pp),reason:x.reason||null,notes:x.notes||null})},
+ deals:{from:(r,m)=>({id:r.id,co:m[r.company_id],title:r.title,contact:r.contact_id||'',value:+r.value||0,stage:r.stage,rep:r.rep||'',owner:r.owner_id||'',sfa:r.sfa||'',type:r.type||'',source:r.source||'',created:r.created_on||'',qty:r.qty||'',close:r.close_month||'',pw:r.prob_win==null?'':+r.prob_win,pp:r.prob_project==null?'':+r.prob_project,reason:r.reason||'',notes:r.notes||'',district:r.district||'',model:r.model||'',scope:r.scope||'',comments:r.comments||'',competitors:r.competitors||'',cmodel:r.comp_model||'',lost:r.lost_to||'',remarks:r.remarks||''}),
+  to:(x,m)=>({id:x.id,company_id:m[x.co],contact_id:x.contact||null,title:x.title,value:+x.value||0,stage:x.stage,rep:x.rep||null,owner_id:x.owner||null,sfa:x.sfa||null,type:x.type||null,source:x.source||null,created_on:/^\d{4}-\d{2}-\d{2}$/.test(x.created||'')?x.created:null,qty:x.qty||null,close_month:x.close||null,prob_win:N(x.pw),prob_project:N(x.pp),reason:x.reason||null,notes:x.notes||null,district:x.district||null,model:x.model||null,scope:x.scope||null,comments:x.comments||null,competitors:x.competitors||null,comp_model:x.cmodel||null,lost_to:x.lost||null,remarks:x.remarks||null})},
  tasks:{from:(r,m)=>({id:r.id,co:m[r.company_id],title:r.title,due:r.due||'',done:!!r.done,owner:r.owner_id||''}),
   to:(x,m)=>({id:x.id,company_id:m[x.co],title:x.title,due:x.due||null,done:!!x.done,owner_id:x.owner||null})},
  visits:{from:(r,m)=>({id:r.id,co:m[r.company_id],owner:r.owner_id||'',rep:r.rep||'',contact:r.contact_id||'',deal:r.deal_id||'',inAt:r.checkin_at,inLat:r.checkin_lat,inLng:r.checkin_lng,acc:r.accuracy_m,outAt:r.checkout_at||'',outLat:r.checkout_lat,outLng:r.checkout_lng,dist:r.distance_m,purpose:r.purpose||'',notes:r.notes||''}),
@@ -239,7 +240,7 @@ const pbody=d=>pview==='list'?plist(d):board(d);
 function pipeline(){
  const all=vis(S.deals),reps=[...new Set(all.map(x=>x.rep).filter(Boolean))],types=[...new Set(all.map(x=>x.type).filter(Boolean))].sort(),d=pdeals();
  const mons=[...MO,'-'].filter(k=>all.some(x=>mon(x)===k));
- return `<div class="bar"><h2>Pipeline</h2><div class="row"><div class="seg"><button class="${pview==='board'?'on':''}" data-act="pv" data-v="board">Board</button><button class="${pview==='list'?'on':''}" data-act="pv" data-v="list">List</button></div><button class="pri" data-act="addDeal">Add deal</button></div></div>${stats(d)}
+ return `<div class="bar"><h2>Pipeline</h2><div class="row"><div class="seg"><button class="${pview==='board'?'on':''}" data-act="pv" data-v="board">Board</button><button class="${pview==='list'?'on':''}" data-act="pv" data-v="list">List</button></div><button class="ghost" data-act="exportXls" title="Downloads the deals shown below, including any filters">Download Excel</button><button class="pri" data-act="addDeal">Add deal</button></div></div>${stats(d)}
  <div class="filters"><input id="pq" placeholder="Search deals, customers, SFA number" value="${esc(pq)}"><select id="rep" aria-label="Salesperson"><option value="">All salespeople</option>${reps.map(r=>`<option${r===rep?' selected':''}>${esc(r)}</option>`).join('')}</select><select id="ptype" aria-label="Product type"><option value="">All product types</option>${types.map(t=>`<option${t===ptype?' selected':''}>${esc(t)}</option>`).join('')}</select><select id="pclose" aria-label="Planned close month"><option value="">Any close month</option>${mons.map(k=>`<option value="${k}"${k===pclose?' selected':''}>${k==='-'?'No month':k[0].toUpperCase()+k.slice(1)}</option>`).join('')}</select></div>
  <div id="pbody">${pbody(d)}</div>`;
 }
@@ -574,6 +575,39 @@ function showCred(name,email,pw){
  m.onclick=e=>{const t=e.target;if(t===m||t.dataset.x!==undefined)m.remove();else if(t.dataset.copy!==undefined){try{navigator.clipboard.writeText('Web address: '+location.origin+'\nEmail: '+email+'\nTemporary password: '+pw);note('Copied.');setTimeout(()=>note(''),1500)}catch(_){}}};
  document.body.append(m);
 }
+const XL_HEAD=['#','Distributor Salesperson','District ','SFA Number','Customer Name','Type of Industry','Source of Lead','Opportunity Created Date','Type','Sub-Type or Scope','Model','Qty \n(Comp. / Dryer)','Sales Stage','Planned Close Month','Total Amount\n(Comp. / Air Treatment)','Probability of Win','Probability of Project','Reason Won/Lost','Detailed Reason Comments','Competitors Involved','Competition Model Quoted','Lost to','Remarks as on DATE'];
+const XL_W=[4.6,23.4,19.7,36.4,48.6,14,14.7,17.9,22.3,44.1,13.8,11.8,18.9,17.3,24.1,12.8,12.8,12.8,54.1,18.6,22,11.8,29.9];
+const XL_STAGE={'Budgetary':'Budgetary (Target)'};
+const dotDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?s.split('-').reverse().join('.'):(s||'');
+function pipeRows(L){
+ return L.slice().sort((a,b)=>(a.created||'9999').localeCompare(b.created||'9999')||String(a.sfa||'').localeCompare(String(b.sfa||''))).map((x,i)=>{
+  const c=S.contacts.find(z=>z.id===x.contact),qn=x.qty!==''&&x.qty!=null&&!isNaN(+x.qty)?+x.qty:(x.qty||'');
+  return [i+1,x.rep||'',x.district||'',x.sfa||'',c?c.name:'',c?c.org:'',x.source||'',dotDate(x.created),x.type||'',x.scope||'',x.model||'',qn,XL_STAGE[x.stage]||x.stage,x.close||'',+x.value||0,x.pw===''||x.pw==null?null:+x.pw,x.pp===''||x.pp==null?null:+x.pp,x.reason||'',x.comments||'',x.competitors||'',x.cmodel||'',x.lost||'',x.remarks||'']
+ });
+}
+async function exportXls(){
+ if(!window.ExcelJS){note('The Excel library could not load. Check your internet connection and try again.');return}
+ const L=pdeals();if(!L.length){note('There are no deals to download.');return}
+ note('Preparing the Excel file…');
+ try{
+  const wb=new ExcelJS.Workbook(),now=new Date(),p2=n=>String(n).padStart(2,'0'),dd=p2(now.getDate())+'.'+p2(now.getMonth()+1)+'.'+now.getFullYear();
+  const thin={style:'thin',color:{argb:'FFBFBFBF'}},bd={top:thin,left:thin,bottom:thin,right:thin};
+  S.companies.filter(c=>L.some(x=>x.co===c.id)).forEach(c=>{
+   const R=pipeRows(L.filter(x=>x.co===c.id)),last=R.length+300;
+   const ws=wb.addWorksheet(c.name.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31),{views:[{state:'frozen',xSplit:5,ySplit:1}]});
+   ws.columns=XL_W.map(w=>({width:w}));
+   const hr=ws.addRow(XL_HEAD.map(t=>t.replace('DATE',dd)));hr.height=60;
+   hr.eachCell(cell=>{cell.font={bold:true,color:{argb:'FF000000'}};cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC0C0C0'}};cell.alignment={wrapText:true,vertical:'middle',horizontal:'center'};cell.border=bd});
+   R.forEach(r=>{const row=ws.addRow(r);row.eachCell({includeEmpty:true},(cell,n)=>{cell.border=bd;cell.alignment={vertical:'top',wrapText:[5,10,19,20,23].includes(n)};if(n===15)cell.numFmt='#,##0';if(n===16||n===17)cell.numFmt='0%'})});
+   ws.autoFilter={from:{row:1,column:1},to:{row:1,column:XL_HEAD.length}};
+   const dv=(col,list)=>{for(let r=2;r<=last;r++)ws.getCell(r,col).dataValidation={type:'list',allowBlank:true,formulae:['"'+list+'"']}};
+   dv(7,'Company Lead,Prospecting,Existing Customer');dv(9,'Small Air,Contact Cooled Rotary,Compressor + Dryer,Dryers & Filters,Simplair,NSD,Spares,Others');dv(13,'Budgetary (Target),Qualify,Abandoned,Propose,Negotiate,Closed-Won,Closed-Lost');dv(16,'100%,90%,60%,30%,10%,0%');dv(17,'100%,10%,0%');dv(18,'Price,Product Gap,Lead Time,Service Experience,Relationship,Commercial Terms,Legal Terms,Reference');
+  });
+  const buf=await wb.xlsx.writeBuffer(),name='Pipeline_'+(cur==='all'?'All_companies':coName(cur).replace(/\s+/g,'_'))+'_'+now.getFullYear()+p2(now.getMonth()+1)+p2(now.getDate())+'.xlsx';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  note('Downloaded '+name+'.');setTimeout(()=>note(''),4000);
+ }catch(e){note('Could not create the Excel file: '+e.message)}
+}
 function rows(){
  const L=vis(S.contacts).sort((a,b)=>a.name.localeCompare(b.name)).filter(c=>(c.name+c.email+c.org+c.phone).toLowerCase().includes(q.toLowerCase()));
  return L.map(c=>`<tr><td>${dot(c.co)}<b>${esc(c.name)}</b>${cur==='all'?`<br><small>${esc(coName(c.co))}</small>`:''}</td><td>${esc(c.org)}</td><td>${esc(c.email)}<br>${esc(c.phone)}</td><td>${esc(c.notes)}</td><td>${locCell(c)}</td><td><button class="sm" data-act="editContact" data-id="${c.id}">Edit</button><button class="sm" data-act="del" data-k="contacts" data-id="${c.id}">Delete</button></td></tr>`).join('')||`<tr><td colspan="6" class="empty">No contacts match. Add one to get started.</td></tr>`;
@@ -596,7 +630,7 @@ const ownerOpts=()=>[['','Unassigned'],...S.people.filter(p=>p.role!=='viewer'&&
 const defOwner=()=>me&&['manager','sales'].includes(me.role)?me.id:'';
 const ownerRep=(o,old)=>{const p=S.people.find(x=>x.id===o.owner);return p?p.name:(old&&old.owner===o.owner?old.rep||'':'')};
 function dealForm(d){const v=d||{co:defCo(),title:'',contact:'',value:'',stage:STAGES[0],owner:defOwner(),rep:'',sfa:'',type:'',close:'',pw:'',reason:'',notes:''};
- form(d?'Edit deal':'Add deal',[{k:'title',l:'Deal title'},{k:'co',l:'Company',t:'select',o:coOpts()},{k:'contact',l:'Customer',t:'select',o:[['','None'],...S.contacts.map(c=>[c.id,c.name])]},{k:'value',l:'Value',t:'number'},{k:'stage',l:'Stage',t:'select',o:STAGES.map(s=>[s,s])},{k:'owner',l:'Salesperson',t:'select',o:ownerOpts()},{k:'sfa',l:'SFA number'},{k:'type',l:'Product type'},{k:'close',l:'Planned close month'},{k:'pw',l:'Probability of win (0 to 1)',t:'number'},{k:'reason',l:'Reason won or lost'},{k:'notes',l:'Notes',t:'area'}],v,o=>{if(!o.title)return false;o.value=+o.value||0;o.rep=ownerRep(o,d);o.pw=o.pw===''?'':+o.pw;d?Object.assign(d,o):S.deals.push({id:uid(),...o})})}
+ form(d?'Edit deal':'Add deal',[{k:'title',l:'Deal title'},{k:'co',l:'Company',t:'select',o:coOpts()},{k:'contact',l:'Customer',t:'select',o:[['','None'],...S.contacts.map(c=>[c.id,c.name])]},{k:'value',l:'Value',t:'number'},{k:'stage',l:'Stage',t:'select',o:STAGES.map(s=>[s,s])},{k:'owner',l:'Salesperson',t:'select',o:ownerOpts()},{k:'sfa',l:'SFA number'},{k:'type',l:'Product type'},{k:'close',l:'Planned close month'},{k:'pw',l:'Probability of win (0 to 1)',t:'number'},{k:'reason',l:'Reason won or lost'},{k:'district',l:'District'},{k:'model',l:'Model'},{k:'scope',l:'Sub-type or scope',t:'area'},{k:'comments',l:'Detailed reason comments',t:'area'},{k:'competitors',l:'Competitors involved'},{k:'cmodel',l:'Competition model quoted'},{k:'lost',l:'Lost to'},{k:'remarks',l:'Remarks',t:'area'}],v,o=>{if(!o.title)return false;o.value=+o.value||0;o.rep=ownerRep(o,d);o.pw=o.pw===''?'':+o.pw;d?Object.assign(d,o):S.deals.push({id:uid(),...o})})}
 function contactForm(c){const v=c||{co:defCo(),name:'',org:'',address:'',gstin:'',email:'',phone:'',notes:'',owner:defOwner(),rep:''};
  form(c?'Edit contact':'Add contact',[{k:'name',l:'Name'},{k:'co',l:'Company',t:'select',o:coOpts()},{k:'org',l:'Organization'},{k:'address',l:'Address or town'},{k:'gstin',l:'GSTIN (optional)'},{k:'email',l:'Email',t:'email'},{k:'phone',l:'Phone'},{k:'notes',l:'Notes',t:'area'},{k:'owner',l:'Owner',t:'select',o:ownerOpts()}],v,o=>{if(!o.name)return false;o.rep=ownerRep(o,c);c?Object.assign(c,o):S.contacts.push({id:uid(),...o})})}
 function taskForm(){form('Add task',[{k:'title',l:'What needs doing'},{k:'co',l:'Company',t:'select',o:coOpts()},{k:'due',l:'Due date',t:'date'},{k:'owner',l:'Assigned to',t:'select',o:ownerOpts()}],{co:defCo(),title:'',due:'',owner:defOwner()},o=>{if(!o.title)return false;S.tasks.push({id:uid(),done:false,...o})})}
@@ -619,6 +653,7 @@ document.addEventListener('click',e=>{
   for(const i of document.querySelectorAll('[data-uid]')){if(i.disabled||String(+i.value||'')===i.dataset.t0)continue;const r=await sb.rpc('set_target',{uid:i.dataset.uid,amount:+i.value||0});if(r.error)throw r.error}
   await refresh();note('Settings saved');setTimeout(()=>note(''),2500)}catch(e){note(msg(e))}})()}
  else if(a==='pv'){pview=el.dataset.v;render()}
+ else if(a==='exportXls')exportXls();
  else if(a==='addQuote')quoteEditor(newQuote());
  else if(a==='addQuoteDeal')quoteEditor(newQuote(find('deals')));
  else if(a==='editQuote')quoteEditor(JSON.parse(JSON.stringify(find('quotes'))));
