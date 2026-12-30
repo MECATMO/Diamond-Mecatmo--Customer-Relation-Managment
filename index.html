@@ -100,7 +100,7 @@ tr:last-child td{border-bottom:0}
 .md.big{width:min(1020px,100%)}.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.g2 .span{grid-column:1/-1}
 .qi{min-width:820px}.qi td{padding:6px}.qi input,.qi textarea{padding:5px 7px}.r{text-align:right}
 .tot{margin-left:auto;min-width:300px;width:auto}.tot td{padding:4px 8px;border:0}
-body.ro select[data-act="qstatus"]{pointer-events:none;opacity:.6}body.notadmin [data-act="editPerson"],body.notadmin [data-act="addInvite"],body.nodel [data-act="addDoc"],body.nodel [data-act="editDocDel"]{display:none}body.ro [data-act="qdel"],body.nodel [data-act="qdel"]{display:none}
+body.ro select[data-act="qstatus"]{pointer-events:none;opacity:.6}body.notadmin [data-act="editPerson"],body.notadmin [data-act="addInvite"],body.notadmin [data-act="editViewerAccess"],body.nodel [data-act="addDoc"],body.nodel [data-act="editDocDel"]{display:none}body.ro [data-act="qdel"],body.nodel [data-act="qdel"]{display:none}
 body.ro [data-act^="add"],body.ro [data-act^="edit"]{display:none}
 body.ro select[data-act="stage"],body.ro input[data-act="toggle"]{pointer-events:none;opacity:.6}
 body.ro [data-act="del"],body.nodel [data-act="del"]{display:none}
@@ -119,7 +119,7 @@ const uid=()=>crypto.randomUUID();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SUPABASE_URL='https://mverucrctiqfiiqewguw.supabase.co';
 const SUPABASE_KEY='sb_publishable_sZaz-olAC0t8bG7X8HHi2w_1KDcxpsb';
-const EMPTY=()=>({cur:'INR',companies:[],targets:{},people:[],visits:[],quotes:[],docs:[],contacts:[],deals:[],tasks:[]});
+const EMPTY=()=>({cur:'INR',companies:[],targets:{},people:[],viewAccess:{},visits:[],quotes:[],docs:[],contacts:[],deals:[],tasks:[]});
 const COLS=['contacts','deals','tasks','visits'],LET='abcdefgh';
 let sb=null,me=null,loading=true,base={contacts:{},deals:{},tasks:{},visits:{}},chain=Promise.resolve(),busy=0;
 const $=id=>document.getElementById(id);
@@ -139,13 +139,13 @@ const F={
  qitems:{from:r=>({id:r.id,desc:r.description||'',hsn:r.hsn||'',qty:+r.qty,unit:r.unit||'',rate:+r.rate,disc:+r.discount_pct||0,tax:+r.tax_pct||0})},
  docs:{from:(r,m)=>({id:r.id,co:m[r.company_id],cat:r.category,title:r.title,desc:r.description||'',version:r.version||'',path:r.file_path,fname:r.file_name,mime:r.mime_type||'',size:+r.size_bytes||0,auto:!!r.auto_attach,at:r.created_at})}
 };
-async function fetchAll(t){let out=[],f=0;for(;;){const r=await (t==='quote_documents'?sb.from(t).select('*').order('quote_id').order('document_id'):sb.from(t).select('*').order('id')).range(f,f+999);if(r.error)throw r.error;out=out.concat(r.data);if(r.data.length<1000)break;f+=1000}return out}
+async function fetchAll(t){let out=[],f=0;for(;;){const r=await (t==='quote_documents'?sb.from(t).select('*').order('quote_id').order('document_id'):t==='viewer_access'?sb.from(t).select('*').order('viewer_id').order('person_id'):sb.from(t).select('*').order('id')).range(f,f+999);if(r.error)throw r.error;out=out.concat(r.data);if(r.data.length<1000)break;f+=1000}return out}
 async function loadAll(){
- const [co,ct,dl,tk,pr,vs,qs,qi,dc,qd]=await Promise.all(['companies','contacts','deals','tasks','profiles','visits','quotes','quote_items','documents','quote_documents'].map(fetchAll));
+ const [co,ct,dl,tk,pr,vs,qs,qi,dc,qd,va]=await Promise.all(['companies','contacts','deals','tasks','profiles','visits','quotes','quote_items','documents','quote_documents','viewer_access'].map(fetchAll));
  co.sort((a,b)=>a.position-b.position||a.name.localeCompare(b.name));
  const T=EMPTY();T.companies=co.map((r,i)=>({id:LET[i],uuid:r.id,name:r.name,target:+r.annual_target||0,legal:r.legal_name||'',address:r.address||'',gstin:r.gstin||'',phone:r.phone||'',email:r.email||'',prefix:r.quote_prefix||'',terms:r.quote_terms||'',bank:r.bank_details||''}));
  const m=Object.fromEntries(T.companies.map(c=>[c.uuid,c.id]));
- T.contacts=ct.map(r=>F.contacts.from(r,m));T.deals=dl.map(r=>F.deals.from(r,m));T.tasks=tk.map(r=>F.tasks.from(r,m));T.visits=vs.map(r=>F.visits.from(r,m));T.quotes=qs.map(r=>F.quotes.from(r,m));T.docs=dc.map(r=>F.docs.from(r,m));const qm=Object.fromEntries(T.quotes.map(x=>[x.id,x]));qi.sort((a,b)=>a.pos-b.pos).forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].items.push(F.qitems.from(r))});qd.forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].docs.push(r.document_id)});
+ T.contacts=ct.map(r=>F.contacts.from(r,m));T.deals=dl.map(r=>F.deals.from(r,m));T.tasks=tk.map(r=>F.tasks.from(r,m));T.visits=vs.map(r=>F.visits.from(r,m));T.quotes=qs.map(r=>F.quotes.from(r,m));T.docs=dc.map(r=>F.docs.from(r,m));va.forEach(r=>{(T.viewAccess[r.viewer_id]=T.viewAccess[r.viewer_id]||[]).push(r.person_id)});const qm=Object.fromEntries(T.quotes.map(x=>[x.id,x]));qi.sort((a,b)=>a.pos-b.pos).forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].items.push(F.qitems.from(r))});qd.forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].docs.push(r.document_id)});
  T.people=pr.map(r=>({id:r.id,name:r.full_name||r.email,role:r.role,manager:r.manager_id,target:+r.annual_target||0,email:r.email||'',eid:r.employee_id||'',phone:r.phone||'',desig:r.designation||'',terr:r.territory||'',joined:r.joined_on||'',active:r.active!==false}));T.people.forEach(q=>{if(q.target)T.targets[q.name]=q.target});
  S=T;base={contacts:{},deals:{},tasks:{},visits:{}};COLS.forEach(c=>S[c].forEach(x=>base[c][x.id]=JSON.stringify(x)));
 }
@@ -526,7 +526,7 @@ function teamTab(){
  return `<div class="bar"><h2>Team</h2><button class="pri" data-act="addInvite">Invite person</button></div>
  <div class="kpis">${kpi('People',P.length,act.length+' active','#2563eb')}${kpi('Sales managers',P.filter(p=>p.role==='manager').length,'','#7c3aed')}${kpi('Sales engineers',P.filter(p=>p.role==='sales').length,'','#0f766e')}${kpi('Admins',P.filter(p=>p.role==='admin').length,'','#d97706')}</div>
  ${adm?'<p style="color:var(--mute);margin:0 0 14px">Use Invite person to give someone access. Each person signs in with their own email and password and only sees their own data (managers also see their team).</p>':''}
- <div class="tw"><table><thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Designation</th><th>Territory</th><th>Phone</th><th>Reports to</th><th>Status</th><th>Open deals</th><th>Won</th><th></th></tr></thead><tbody>${P.map(p=>{const D=S.deals.filter(d=>d.owner===p.id||(!d.owner&&d.rep===p.name)),mg=S.people.find(x=>x.id===p.manager);return `<tr><td><b>${esc(p.eid||'–')}</b></td><td><b>${esc(p.name)}</b><br><small>${esc(p.email)}</small></td><td>${esc(roleName(p.role))}</td><td>${esc(p.desig)}</td><td>${esc(p.terr)}</td><td>${esc(p.phone)}</td><td>${esc(mg?mg.name:'')}</td><td>${p.active===false?'<span class="chip" style="background:#fee2e2;color:#b91c1c">Inactive</span>':'<span class="chip" style="background:#dcfce7;color:#15803d">Active</span>'}</td><td>${D.filter(d=>OPEN.includes(d.stage)).length}</td><td>${short(sum(D.filter(d=>d.stage==='Closed-Won')))}</td><td><button class="sm" data-act="editPerson" data-id="${p.id}">Edit</button></td></tr>`}).join('')||'<tr><td colspan="11" class="empty">No people to show.</td></tr>'}</tbody></table></div>`;
+ <div class="tw"><table><thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Designation</th><th>Territory</th><th>Phone</th><th>Reports to</th><th>Status</th><th>Open deals</th><th>Won</th><th></th></tr></thead><tbody>${P.map(p=>{const D=S.deals.filter(d=>d.owner===p.id||(!d.owner&&d.rep===p.name)),mg=S.people.find(x=>x.id===p.manager);return `<tr><td><b>${esc(p.eid||'–')}</b></td><td><b>${esc(p.name)}</b><br><small>${esc(p.email)}</small></td><td>${esc(roleName(p.role))}${p.role==='viewer'?`<br><small style="color:var(--mute)">Sees ${(S.viewAccess[p.id]||[]).length} people</small> <button class="sm" data-act="editViewerAccess" data-id="${p.id}">Choose people</button>`:''}</td><td>${esc(p.desig)}</td><td>${esc(p.terr)}</td><td>${esc(p.phone)}</td><td>${esc(mg?mg.name:'')}</td><td>${p.active===false?'<span class="chip" style="background:#fee2e2;color:#b91c1c">Inactive</span>':'<span class="chip" style="background:#dcfce7;color:#15803d">Active</span>'}</td><td>${D.filter(d=>OPEN.includes(d.stage)).length}</td><td>${short(sum(D.filter(d=>d.stage==='Closed-Won')))}</td><td><button class="sm" data-act="editPerson" data-id="${p.id}">Edit</button></td></tr>`}).join('')||'<tr><td colspan="11" class="empty">No people to show.</td></tr>'}</tbody></table></div>`;
 }
 function personForm(p){
  if(!p)return;
@@ -566,6 +566,7 @@ async function inviteUser(o){
   if(r.error){let m=r.error.message;try{const b=await r.error.context.json();if(b&&b.error)m=b.error}catch(_){}throw new Error(m)}
   if(r.data&&r.data.error)throw new Error(r.data.error);
   await refresh();
+  if(o.role==='viewer'){const np=S.people.find(x=>(x.email||'').toLowerCase()===o.email.toLowerCase());if(np)setTimeout(()=>viewerForm(np),600)}
   if(o.mode==='password'){note('');showCred(o.name,o.email,o.pw)}else{note('Invitation email sent to '+o.email+'.');setTimeout(()=>note(''),5000)}
  }catch(e){note('Could not invite: '+e.message)}finally{busy--}
 }
@@ -607,6 +608,27 @@ async function exportXls(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   note('Downloaded '+name+'.');setTimeout(()=>note(''),4000);
  }catch(e){note('Could not create the Excel file: '+e.message)}
+}
+function viewerForm(v){
+ if(!v)return;
+ const sel=new Set(S.viewAccess[v.id]||[]),L=S.people.filter(x=>x.role!=='viewer'&&x.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+ const m=document.createElement('div');m.className='ov';
+ m.innerHTML=`<div class="md" role="dialog" aria-label="Choose people"><h3>What can ${esc(v.name)} see?</h3><p style="margin:0;color:var(--mute)">A viewer can read only the deals, customers, quotes, visits and tasks of the people ticked here, in the companies they have access to. Nothing else. With nobody ticked, they see no records.</p><div class="row" style="justify-content:flex-start"><button class="ghost" data-all>Select all</button><button class="ghost" data-none>Clear</button></div>${L.map(x=>`<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" data-pid="${x.id}" ${sel.has(x.id)?'checked':''} style="width:auto"> ${esc(x.name)}${x.eid?' ('+esc(x.eid)+')':''} <small style="color:var(--mute)">${esc(roleName(x.role))}</small></label>`).join('')||'<div class="empty">No people to choose from.</div>'}<div class="row"><button class="ghost" data-x>Cancel</button><button class="pri" data-save>Save</button></div></div>`;
+ m.onclick=async e=>{const t=e.target;
+  if(t===m||t.dataset.x!==undefined)m.remove();
+  else if(t.dataset.all!==undefined)m.querySelectorAll('[data-pid]').forEach(c=>{c.checked=true});
+  else if(t.dataset.none!==undefined)m.querySelectorAll('[data-pid]').forEach(c=>{c.checked=false});
+  else if(t.dataset.save!==undefined){const ids=[...m.querySelectorAll('[data-pid]')].filter(c=>c.checked).map(c=>c.dataset.pid);m.remove();await saveViewer(v,ids)}};
+ m.onkeydown=e=>{if(e.key==='Escape')m.remove()};
+ document.body.append(m);
+}
+async function saveViewer(v,ids){
+ busy++;
+ try{
+  let r=await sb.from('viewer_access').delete().eq('viewer_id',v.id);if(r.error)throw r.error;
+  if(ids.length){r=await sb.from('viewer_access').insert(ids.map(p=>({viewer_id:v.id,person_id:p})));if(r.error)throw r.error}
+  await refresh();note('Saved. '+v.name+' can now see '+ids.length+' '+(ids.length===1?'person':'people')+'.');setTimeout(()=>note(''),3500)
+ }catch(e){note(msg(e))}finally{busy--}
 }
 function rows(){
  const L=vis(S.contacts).sort((a,b)=>a.name.localeCompare(b.name)).filter(c=>(c.name+c.email+c.org+c.phone).toLowerCase().includes(q.toLowerCase()));
@@ -661,6 +683,7 @@ document.addEventListener('click',e=>{
  else if(a==='qdocs')qDocsModal(find('quotes'));
  else if(a==='docOpen')openDoc(id);
  else if(a==='editPerson')personForm(S.people.find(x=>x.id===id));
+ else if(a==='editViewerAccess')viewerForm(S.people.find(x=>x.id===id));
  else if(a==='addInvite')inviteForm();
  else if(a==='addDoc')docForm();
  else if(a==='editDocDel'){if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Confirm';setTimeout(()=>{el.classList.remove('armed');el.textContent='Delete'},3000);return}delDoc(id)}
