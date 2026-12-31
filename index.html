@@ -97,6 +97,8 @@ tr:last-child td{border-bottom:0}
 #lerr{color:var(--red)}
 #note:empty{display:none}#note{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);background:var(--ink);color:#fff;padding:8px 14px;text-align:center;z-index:9}
 [hidden]{display:none!important}
+body.ro select[data-act="tstatus"]{pointer-events:none;opacity:.6}body.ro [data-act="svcdel"],body.nodel [data-act="svcdel"]{display:none}
+body.issales [data-act="addEquip"],body.issales [data-act="editEquip"],body.issales [data-act="addAmc"],body.issales [data-act="editAmc"],body.issales [data-act="amcQuote"]{display:none}
 .md.big{width:min(1020px,100%)}.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.g2 .span{grid-column:1/-1}
 .qi{min-width:820px}.qi td{padding:6px}.qi input,.qi textarea{padding:5px 7px}.r{text-align:right}
 .tot{margin-left:auto;min-width:300px;width:auto}.tot td{padding:4px 8px;border:0}
@@ -119,7 +121,7 @@ const uid=()=>crypto.randomUUID();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SUPABASE_URL='https://mverucrctiqfiiqewguw.supabase.co';
 const SUPABASE_KEY='sb_publishable_sZaz-olAC0t8bG7X8HHi2w_1KDcxpsb';
-const EMPTY=()=>({cur:'INR',companies:[],targets:{},people:[],viewAccess:{},visits:[],quotes:[],docs:[],contacts:[],deals:[],tasks:[]});
+const EMPTY=()=>({cur:'INR',companies:[],targets:{},people:[],viewAccess:{},equip:[],amc:[],tickets:[],tupdates:[],reports:[],visits:[],quotes:[],docs:[],contacts:[],deals:[],tasks:[]});
 const COLS=['contacts','deals','tasks','visits'],LET='abcdefgh';
 let sb=null,me=null,loading=true,base={contacts:{},deals:{},tasks:{},visits:{}},chain=Promise.resolve(),busy=0;
 const $=id=>document.getElementById(id);
@@ -137,15 +139,20 @@ const F={
   to:(x,m)=>({id:x.id,company_id:m[x.co],owner_id:x.owner||null,rep:x.rep||null,contact_id:x.contact||null,deal_id:x.deal||null,checkin_at:x.inAt,checkin_lat:N(x.inLat),checkin_lng:N(x.inLng),accuracy_m:N(x.acc),checkout_at:x.outAt||null,checkout_lat:N(x.outLat),checkout_lng:N(x.outLng),distance_m:N(x.dist),purpose:x.purpose||null,notes:x.notes||null})},
  quotes:{from:(r,m)=>({id:r.id,co:m[r.company_id],owner:r.owner_id||'',rep:r.rep||'',deal:r.deal_id||'',contact:r.contact_id||'',no:r.quote_no,rev:r.revision,date:r.quote_date,valid:r.valid_until||'',status:r.status,cname:r.customer_name||'',caddr:r.customer_address||'',cgst:r.customer_gstin||'',subject:r.subject||'',tax:r.tax_mode,terms:r.terms||'',notes:r.notes||'',sub:+r.total_ex||0,taxT:+r.tax_total||0,total:+r.grand_total||0,items:[],docs:[]})},
  qitems:{from:r=>({id:r.id,desc:r.description||'',hsn:r.hsn||'',qty:+r.qty,unit:r.unit||'',rate:+r.rate,disc:+r.discount_pct||0,tax:+r.tax_pct||0})},
- docs:{from:(r,m)=>({id:r.id,co:m[r.company_id],cat:r.category,title:r.title,desc:r.description||'',version:r.version||'',path:r.file_path,fname:r.file_name,mime:r.mime_type||'',size:+r.size_bytes||0,auto:!!r.auto_attach,at:r.created_at})}
+ docs:{from:(r,m)=>({id:r.id,co:m[r.company_id],cat:r.category,title:r.title,desc:r.description||'',version:r.version||'',path:r.file_path,fname:r.file_name,mime:r.mime_type||'',size:+r.size_bytes||0,auto:!!r.auto_attach,at:r.created_at})},
+ equip:{from:(r,m)=>({id:r.id,co:m[r.company_id],contact:r.contact_id||'',amc:r.amc_id||'',model:r.model,serial:r.serial_no||'',desc:r.description||'',loc:r.location||'',install:r.install_date||'',warranty:r.warranty_until||'',status:r.status,notes:r.notes||''})},
+ amc:{from:(r,m)=>({id:r.id,co:m[r.company_id],contact:r.contact_id||'',no:r.contract_no,start:r.start_date||'',end:r.end_date||'',visits:+r.visits_per_year||0,value:+r.value||0,scope:r.scope||'',status:r.status})},
+ tickets:{from:(r,m)=>({id:r.id,co:m[r.company_id],no:r.ticket_no,contact:r.contact_id||'',equip:r.equipment_id||'',type:r.ticket_type,priority:r.priority,status:r.status,subject:r.subject,desc:r.description||'',rby:r.reported_by||'',reportedOn:r.reported_on,assignee:r.assignee_id||'',aname:r.assignee_name||'',due:r.due_at||'',resolvedAt:r.resolved_at||'',resolution:r.resolution||'',createdBy:r.created_by||''})},
+ tupdates:{from:r=>({id:r.id,ticket:r.ticket_id,author:r.author_id||'',aname:r.author_name||'',note:r.note,status:r.status_to||'',at:r.created_at})},
+ reports:{from:(r,m)=>({id:r.id,co:m[r.company_id],ticket:r.ticket_id,no:r.report_no,date:r.visit_date,engineer:r.engineer_id||'',ename:r.engineer_name||'',arrive:r.arrived||'',depart:r.departed||'',work:r.work_done||'',findings:r.findings||'',recs:r.recommendations||'',parts:r.parts_used||'',hours:r.running_hours==null?'':+r.running_hours,sign:r.customer_signoff||'',remarks:r.remarks||'',status:r.status})}
 };
 async function fetchAll(t){let out=[],f=0;for(;;){const r=await (t==='quote_documents'?sb.from(t).select('*').order('quote_id').order('document_id'):t==='viewer_access'?sb.from(t).select('*').order('viewer_id').order('person_id'):sb.from(t).select('*').order('id')).range(f,f+999);if(r.error)throw r.error;out=out.concat(r.data);if(r.data.length<1000)break;f+=1000}return out}
 async function loadAll(){
- const [co,ct,dl,tk,pr,vs,qs,qi,dc,qd,va]=await Promise.all(['companies','contacts','deals','tasks','profiles','visits','quotes','quote_items','documents','quote_documents','viewer_access'].map(fetchAll));
+ const [co,ct,dl,tk,pr,vs,qs,qi,dc,qd,va,eqp,amr,tkt,tup,srp]=await Promise.all(['companies','contacts','deals','tasks','profiles','visits','quotes','quote_items','documents','quote_documents','viewer_access','equipment','amc_contracts','tickets','ticket_updates','service_reports'].map(fetchAll));
  co.sort((a,b)=>a.position-b.position||a.name.localeCompare(b.name));
  const T=EMPTY();T.companies=co.map((r,i)=>({id:LET[i],uuid:r.id,name:r.name,target:+r.annual_target||0,legal:r.legal_name||'',address:r.address||'',gstin:r.gstin||'',phone:r.phone||'',email:r.email||'',prefix:r.quote_prefix||'',terms:r.quote_terms||'',bank:r.bank_details||''}));
  const m=Object.fromEntries(T.companies.map(c=>[c.uuid,c.id]));
- T.contacts=ct.map(r=>F.contacts.from(r,m));T.deals=dl.map(r=>F.deals.from(r,m));T.tasks=tk.map(r=>F.tasks.from(r,m));T.visits=vs.map(r=>F.visits.from(r,m));T.quotes=qs.map(r=>F.quotes.from(r,m));T.docs=dc.map(r=>F.docs.from(r,m));va.forEach(r=>{(T.viewAccess[r.viewer_id]=T.viewAccess[r.viewer_id]||[]).push(r.person_id)});const qm=Object.fromEntries(T.quotes.map(x=>[x.id,x]));qi.sort((a,b)=>a.pos-b.pos).forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].items.push(F.qitems.from(r))});qd.forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].docs.push(r.document_id)});
+ T.contacts=ct.map(r=>F.contacts.from(r,m));T.deals=dl.map(r=>F.deals.from(r,m));T.tasks=tk.map(r=>F.tasks.from(r,m));T.visits=vs.map(r=>F.visits.from(r,m));T.quotes=qs.map(r=>F.quotes.from(r,m));T.docs=dc.map(r=>F.docs.from(r,m));va.forEach(r=>{(T.viewAccess[r.viewer_id]=T.viewAccess[r.viewer_id]||[]).push(r.person_id)});T.equip=eqp.map(r=>F.equip.from(r,m));T.amc=amr.map(r=>F.amc.from(r,m));T.tickets=tkt.map(r=>F.tickets.from(r,m));T.tupdates=tup.map(r=>F.tupdates.from(r));T.reports=srp.map(r=>F.reports.from(r,m));const qm=Object.fromEntries(T.quotes.map(x=>[x.id,x]));qi.sort((a,b)=>a.pos-b.pos).forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].items.push(F.qitems.from(r))});qd.forEach(r=>{if(qm[r.quote_id])qm[r.quote_id].docs.push(r.document_id)});
  T.people=pr.map(r=>({id:r.id,name:r.full_name||r.email,role:r.role,manager:r.manager_id,target:+r.annual_target||0,email:r.email||'',eid:r.employee_id||'',phone:r.phone||'',desig:r.designation||'',terr:r.territory||'',joined:r.joined_on||'',active:r.active!==false}));T.people.forEach(q=>{if(q.target)T.targets[q.name]=q.target});
  S=T;base={contacts:{},deals:{},tasks:{},visits:{}};COLS.forEach(c=>S[c].forEach(x=>base[c][x.id]=JSON.stringify(x)));
 }
@@ -161,7 +168,7 @@ async function doSave(){
  catch(e){note(msg(e));await refresh()}
  finally{busy--}
 }
-function sync(){if(tab==='map'&&!loading)return;const a=document.activeElement;if(!loading&&a&&a.id==='q'&&$('rows'))$('rows').innerHTML=rows();else if(!loading&&a&&a.id==='pq'&&$('pbody'))$('pbody').innerHTML=pbody(pdeals());else if(!loading&&a&&a.id==='qq'&&$('qbody'))$('qbody').innerHTML=qrows();else render()}
+function sync(){if(tab==='map'&&!loading)return;const a=document.activeElement;if(!loading&&a&&a.id==='q'&&$('rows'))$('rows').innerHTML=rows();else if(!loading&&a&&a.id==='pq'&&$('pbody'))$('pbody').innerHTML=pbody(pdeals());else if(!loading&&a&&a.id==='qq'&&$('qbody'))$('qbody').innerHTML=qrows();else if(!loading&&a&&a.id==='tq'&&$('tbody'))$('tbody').innerHTML=trows();else render()}
 function showLogin(m){loading=false;render();$('login').hidden=false;$('lerr').textContent=m||''}
 function pwForm(){form('Set a new password',[{k:'p',l:'New password (at least 8 characters)',t:'password'}],{p:''},o=>{if(o.p.length<8){note('Use at least 8 characters.');return false}sb.auth.updateUser({password:o.p}).then(async r=>{if(r.error){note(msg(r.error));return}if(me&&me.mustChange){await sb.rpc('clear_must_change_pw');me.mustChange=false}note('Password updated');setTimeout(()=>note(''),3000)})})}
 async function signIn(){
@@ -172,9 +179,10 @@ async function signIn(){
 async function start(user){
  try{const r=await sb.from('profiles').select('id,email,full_name,role,manager_id,employee_id,phone,designation,territory,active,must_change_pw').eq('id',user.id).single();if(r.error)throw r.error;me=r.data;
   document.body.classList.toggle('ro',!['admin','manager','sales'].includes(me.role));
-  document.body.classList.toggle('nodel',!['admin','manager'].includes(me.role));document.body.classList.toggle('notadmin',me.role!=='admin');
+  document.body.classList.toggle('nodel',!['admin','manager'].includes(me.role));document.body.classList.toggle('notadmin',me.role!=='admin');document.body.classList.toggle('issales',me.role==='sales');
   if(me.active===false){showLogin('Your account is switched off. Please contact an admin.');return}
   $('login').hidden=true;await loadAll();loading=false;render();if(me.must_change_pw){me.mustChange=true;setTimeout(pwForm,500)}
+  if(me.role==='service'){tab='svc';render()}
   if(!S.companies.length)note('Your account has no company access yet. Ask an admin to grant access.');
   setInterval(()=>{if(document.visibilityState==='visible'&&!busy&&!document.querySelector('.ov:not([hidden])'))refresh()},30000);
  }catch(e){showLogin('Could not load your account: '+msg(e))}
@@ -210,7 +218,7 @@ const need=(o,k,msg)=>{if(!o[k]){alert;return false}};
 
 function side(){
  const cs=[['all','Both companies'],...coOpts()];
- document.getElementById('side').innerHTML=`<h1>Mecatmo · Diamond</h1><span class="sub">Sales CRM</span>${cs.map(c=>`<button class="co ${cur===c[0]?'on':''}" data-act="co" data-v="${esc(c[0])}">${esc(c[1])}</button>`).join('')}<nav>${[['dash','Dashboard'],['pipeline','Pipeline'],['quotes','Quotes'],['docs','Documents'],['contacts','Contacts'],['visits','Field visits'],['map','Map'],['tasks','Tasks'],['team','Team'],['data','Settings and data']].map(t=>`<button class="${tab===t[0]?'on':''}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</nav><div class="me">${esc(me?me.email:'')}<br>${esc(me?me.role:'')}<br><button class="sm" data-act="pw">Change password</button><button class="sm" data-act="out">Sign out</button></div>`;
+ document.getElementById('side').innerHTML=`<h1>Mecatmo · Diamond</h1><span class="sub">Sales CRM</span>${cs.map(c=>`<button class="co ${cur===c[0]?'on':''}" data-act="co" data-v="${esc(c[0])}">${esc(c[1])}</button>`).join('')}<nav>${navTabs().map(t=>`<button class="${tab===t[0]?'on':''}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join('')}</nav><div class="me">${esc(me?me.email:'')}<br>${esc(me?me.role:'')}<br><button class="sm" data-act="pw">Change password</button><button class="sm" data-act="out">Sign out</button></div>`;
 }
 const sum=a=>a.reduce((s,x)=>s+(+x.value||0),0),wt=a=>a.reduce((s,x)=>s+(+x.value||0)*(+x.pw||0),0);
 const repList=()=>[...new Set(S.deals.map(x=>x.rep).filter(Boolean))];
@@ -267,7 +275,7 @@ function dash(){
  <div class="pn wide"><h3>Sales team against target</h3><div class="tw" style="box-shadow:none"><table><thead><tr><th>Salesperson</th><th>Open deals</th><th>Open pipeline</th><th>Weighted</th><th>Won</th><th>Win rate</th><th>Target</th><th>Progress</th></tr></thead><tbody>${rr||'<tr><td colspan="8" class="empty">No salespeople yet. Add deals with a salesperson.</td></tr>'}</tbody></table></div></div>
  <div class="grid3"><div class="pn"><h3>Forecast by planned close month</h3>${cols(mr)}<small style="color:var(--mute)">Dark part is weighted by win probability.</small></div><div class="pn"><h3>Open pipeline by product type</h3>${donut(topn(op,x=>x.type,6))}</div><div class="pn"><h3>Open pipeline by lead source</h3>${donut(topn(op,x=>x.source,6))}</div></div>
  <div class="grid3"><div class="pn"><h3>Age of open deals</h3>${bars(ar)}</div><div class="pn"><h3>Top customers by open value</h3>${bars(cu)}</div><div class="pn"><h3>Tasks due</h3>${tl}</div></div>
- <div class="grid3">${cmp}${fieldPanel()}${quotePanel()}<div class="pn"><h3>Why deals were lost</h3>${bars(lr)}</div></div>
+ <div class="grid3">${cmp}${fieldPanel()}${quotePanel()}${svcPanel()}<div class="pn"><h3>Why deals were lost</h3>${bars(lr)}</div></div>
  <div class="pn wide"><h3>Largest open deals</h3>${top.map(x=>`<div class="br" style="grid-template-columns:1fr auto auto;gap:16px"><span><b>${esc(x.title)}</b><br><small style="color:var(--mute)">${esc(x.stage)} · ${esc(x.rep||'')}</small></span><span style="color:var(--mute)">${esc(x.close||'')}</span><b>${money(x.value)}</b></div>`).join('')||'<div class="empty">No open deals</div>'}</div>`;
 }
 let vperson='',vdays='30',map=null;
@@ -518,7 +526,7 @@ function qDocsModal(q){
  m.onclick=e=>{if(e.target===m||e.target.dataset.x!==undefined)m.remove()};m.onkeydown=e=>{if(e.key==='Escape')m.remove()};
  document.body.append(m);
 }
-const ROLES=[['admin','Admin'],['manager','Sales manager'],['sales','Sales engineer'],['viewer','Viewer (read only)']];
+const ROLES=[['admin','Admin'],['manager','Manager'],['sales','Sales engineer'],['service','Service engineer'],['viewer','Viewer (read only)']];
 const roleName=r=>(ROLES.find(x=>x[0]===r)||[r,r])[1];
 function teamTab(){
  const P=S.people.slice().sort((a,b)=>a.name.localeCompare(b.name)),adm=me&&me.role==='admin';
@@ -630,6 +638,181 @@ async function saveViewer(v,ids){
   await refresh();note('Saved. '+v.name+' can now see '+ids.length+' '+(ids.length===1?'person':'people')+'.');setTimeout(()=>note(''),3500)
  }catch(e){note(msg(e))}finally{busy--}
 }
+const T_TYPES=['Breakdown','Preventive maintenance','AMC visit','Installation or commissioning','Spares enquiry','Offer or quotation request','Complaint','Other'];
+const T_PRI=['Critical','High','Medium','Low'],T_SLA={'Critical':4,'High':24,'Medium':72,'Low':168};
+const T_STAT=['New','Assigned','In progress','Awaiting parts','Resolved','Closed'],T_OPEN=['New','Assigned','In progress','Awaiting parts'];
+const TCOL={'New':'#2563eb','Assigned':'#7c3aed','In progress':'#d97706','Awaiting parts':'#db2777','Resolved':'#16a34a','Closed':'#64748b'},PCOL={'Critical':'#dc2626','High':'#ea580c','Medium':'#d97706','Low':'#64748b'};
+const NAV=[['dash','Dashboard'],['pipeline','Pipeline'],['quotes','Quotes'],['svc','Service desk'],['equip','Equipment'],['amc','AMC contracts'],['docs','Documents'],['contacts','Contacts'],['visits','Field visits'],['map','Map'],['tasks','Tasks'],['team','Team'],['data','Settings and data']];
+const navTabs=()=>{const r=me&&me.role;if(r==='service')return NAV.filter(t=>['dash','svc','equip','amc','quotes','docs','contacts','tasks','data'].includes(t[0]));if(r==='viewer')return NAV.filter(t=>!['svc','equip','amc'].includes(t[0]));return NAV};
+const chipS=(t,c)=>`<span class="chip" style="background:${c}22;color:${c}">${esc(t)}</span>`;
+const dtl=t=>t?new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const toLocalInput=iso=>{if(!iso)return '';const d=new Date(iso),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())};
+const cuid=id=>(S.companies.find(c=>c.id===id)||{}).uuid;
+const canSvc=()=>!!me&&['admin','manager','service'].includes(me.role);
+const isLate=t=>T_OPEN.includes(t.status)&&!!t.due&&new Date(t.due)<new Date();
+const eqLabel=e=>(cname(e.contact)?cname(e.contact)+' · ':'')+e.model+(e.serial?' · '+e.serial:'');
+const amcState=a=>{if(a.status==='Cancelled')return 'Cancelled';const t=todayS();if(a.end&&a.end<t)return 'Expired';if(a.end&&a.end<=ymd(new Date(Date.now()+60*864e5)))return 'Renewal due';return 'Active'};
+const AMCC={'Active':'#16a34a','Renewal due':'#d97706','Expired':'#dc2626','Cancelled':'#64748b'};
+const amcDue=()=>vis(S.amc).filter(a=>amcState(a)==='Renewal due');
+async function svcSave(table,row,ok){busy++;try{const r=await sb.from(table).upsert(row);if(r.error)throw r.error;await refresh();if(ok){note(ok);setTimeout(()=>note(''),2500)}return true}catch(e){note(msg(e));return false}finally{busy--}}
+async function svcDel(table,id){const r=await sb.from(table).delete().eq('id',id);if(r.error){note(msg(r.error));return}await refresh()}
+let tstat='open',ttype='',tq='',tasg='';
+function tfilter(){return vis(S.tickets).filter(t=>(tstat==='open'?T_OPEN.includes(t.status):tstat==='all'||t.status===tstat)&&(!ttype||t.type===ttype)&&(!tasg||t.assignee===tasg)&&(!tq||(t.no+' '+t.subject+' '+cname(t.contact)+' '+(t.aname||'')).toLowerCase().includes(tq.toLowerCase()))).sort((a,b)=>String(b.reportedOn||'').localeCompare(String(a.reportedOn||'')))}
+function trows(){
+ return tfilter().map(t=>{const e=S.equip.find(x=>x.id===t.equip);return `<tr><td><b>${esc(t.no)}</b><br><small>${dtl(t.reportedOn)}</small></td><td><b>${esc(t.subject)}</b><br><small>${esc(cname(t.contact))}${e?' · '+esc(e.model):''}</small></td><td>${esc(t.type)}</td><td>${chipS(t.priority,PCOL[t.priority]||'#64748b')}</td><td><select data-act="tstatus" data-id="${t.id}" aria-label="Status" style="width:auto">${T_STAT.map(s=>`<option${s===t.status?' selected':''}>${s}</option>`).join('')}</select></td><td>${esc(t.aname||'Unassigned')}</td><td class="${isLate(t)?'late':''}">${dtl(t.due)}${isLate(t)?'<br><small>Overdue</small>':''}</td><td><button class="sm" data-act="tview" data-id="${t.id}">Open</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">No tickets here. Click New ticket to log one.</td></tr>';
+}
+function svcTab(){
+ const all=vis(S.tickets),op=all.filter(t=>T_OPEN.includes(t.status)),m0=new Date();m0.setDate(1);m0.setHours(0,0,0,0);
+ const rs=all.filter(t=>['Resolved','Closed'].includes(t.status)&&t.resolvedAt&&new Date(t.resolvedAt)>=m0);
+ const hrs=rs.length?rs.reduce((s,t)=>s+(new Date(t.resolvedAt)-new Date(t.reportedOn))/36e5,0)/rs.length:0;
+ const asg=[...new Map(all.filter(t=>t.assignee).map(t=>[t.assignee,t.aname])).entries()],late=op.filter(isLate).length;
+ return `<div class="bar"><h2>Service desk</h2><button class="pri" data-act="addTicket">New ticket</button></div>
+ <div class="kpis">${kpi('Open tickets',op.length,all.filter(t=>t.status==='New').length+' not yet assigned','#2563eb')}${kpi('Overdue',late,'past their due time',late?'#dc2626':'#64748b')}${kpi('Awaiting parts',op.filter(t=>t.status==='Awaiting parts').length,'','#db2777')}${kpi('Resolved this month',rs.length,rs.length?'average '+(hrs<48?hrs.toFixed(1)+' hours':(hrs/24).toFixed(1)+' days'):'','#16a34a')}${kpi('AMC due for renewal',amcDue().length,'within 60 days','#d97706')}</div>
+ <div class="filters"><input id="tq" placeholder="Search ticket number, customer or subject" value="${esc(tq)}"><select id="ts" aria-label="Status"><option value="open"${tstat==='open'?' selected':''}>Open tickets</option><option value="all"${tstat==='all'?' selected':''}>All tickets</option>${T_STAT.map(s=>`<option${tstat===s?' selected':''}>${s}</option>`).join('')}</select><select id="tt" aria-label="Type"><option value="">All types</option>${T_TYPES.map(s=>`<option${ttype===s?' selected':''}>${s}</option>`).join('')}</select><select id="ta" aria-label="Assigned to"><option value="">Everyone</option>${asg.map(x=>`<option value="${esc(x[0])}"${tasg===x[0]?' selected':''}>${esc(x[1])}</option>`).join('')}</select></div>
+ <div class="tw"><table><thead><tr><th>Ticket</th><th>Issue</th><th>Type</th><th>Priority</th><th>Status</th><th>Assigned to</th><th>Due</th><th></th></tr></thead><tbody id="tbody">${trows()}</tbody></table></div>`;
+}
+function ticketForm(t){
+ const cs=vis(S.contacts).sort((a,b)=>a.name.localeCompare(b.name)),asg=S.people.filter(p=>['service','manager','admin'].includes(p.role)&&p.active!==false);
+ const v=t?{co:t.co,contact:t.contact,equip:t.equip,type:t.type,priority:t.priority,subject:t.subject,desc:t.desc,rby:t.rby,assignee:t.assignee,due:toLocalInput(t.due),status:t.status}:{co:defCo(),contact:'',equip:'',type:T_TYPES[0],priority:'Medium',subject:'',desc:'',rby:'',assignee:'',due:'',status:'New'};
+ form(t?'Edit ticket '+t.no:'New service ticket',[{k:'co',l:'Company',t:'select',o:coOpts()},{k:'contact',l:'Customer',t:'select',o:[['','Choose a customer'],...cs.map(c=>[c.id,c.name])]},{k:'equip',l:'Equipment',t:'select',o:[['','Not linked'],...S.equip.map(e=>[e.id,eqLabel(e)])]},{k:'type',l:'Type',t:'select',o:T_TYPES.map(x=>[x,x])},{k:'priority',l:'Priority (sets the due time)',t:'select',o:T_PRI.map(x=>[x,x])},{k:'subject',l:'Subject'},{k:'desc',l:'Problem description',t:'area'},{k:'rby',l:'Reported by (name and phone)'},{k:'assignee',l:'Assign to',t:'select',o:[['','Unassigned'],...asg.map(p=>[p.id,p.name])]},{k:'due',l:'Due by (leave blank to use the priority)',t:'datetime-local'},{k:'status',l:'Status',t:'select',o:T_STAT.map(x=>[x,x])}],v,o=>{
+  if(!o.contact||!o.subject){note('Choose the customer and enter a subject.');return false}
+  saveTicket(t,o)})
+}
+async function saveTicket(t,o){
+ busy++;
+ try{
+  const isNew=!t,co=isNew?o.co:t.co;let no=t&&t.no;
+  if(isNew){const r=await sb.rpc('next_service_no',{c:cuid(co),k:'SD'});if(r.error)throw r.error;no=r.data}
+  const asg=S.people.find(p=>p.id===o.assignee),status=isNew?(o.assignee?'Assigned':'New'):o.status;
+  const row={id:isNew?uid():t.id,company_id:cuid(co),ticket_no:no,contact_id:o.contact||null,equipment_id:o.equip||null,ticket_type:o.type,priority:o.priority,status,subject:o.subject,description:o.desc||null,reported_by:o.rby||null,assignee_id:o.assignee||null,assignee_name:asg?asg.name:(!isNew&&t.assignee===o.assignee?t.aname||null:null),due_at:o.due?new Date(o.due).toISOString():new Date(Date.now()+T_SLA[o.priority]*36e5).toISOString(),created_by:isNew?me.id:(t.createdBy||null)};
+  if(!isNew&&['Resolved','Closed'].includes(status)&&!t.resolvedAt)row.resolved_at=new Date().toISOString();
+  const r=await sb.from('tickets').upsert(row);if(r.error)throw r.error;
+  if(isNew)await sb.from('ticket_updates').insert({ticket_id:row.id,author_id:me.id,author_name:me.full_name||me.email,note:'Ticket logged.'+(asg?' Assigned to '+asg.name+'.':'')});
+  await refresh();note('Ticket '+no+' saved.');setTimeout(()=>note(''),3000);
+ }catch(e){note(msg(e))}finally{busy--}
+}
+async function addNote(t,txt,status){
+ if(!txt.trim()&&status===t.status)return;
+ busy++;
+ try{
+  const ch=status!==t.status,done=['Resolved','Closed'].includes(status);
+  let r=await sb.from('ticket_updates').insert({ticket_id:t.id,author_id:me.id,author_name:me.full_name||me.email,note:txt.trim()||('Status changed to '+status),status_to:ch?status:null});if(r.error)throw r.error;
+  if(ch){const up={status};if(done&&!t.resolvedAt)up.resolved_at=new Date().toISOString();if(!done)up.resolved_at=null;if(done&&txt.trim())up.resolution=txt.trim();r=await sb.from('tickets').update(up).eq('id',t.id);if(r.error)throw r.error}
+  await refresh();
+ }catch(e){note(msg(e))}finally{busy--}
+}
+const setTStatus=(t,s)=>addNote(t,'',s);
+function quoteFromTicket(t){
+ const q=newQuote(),c=S.companies.find(x=>x.id===t.co)||{},ct=S.contacts.find(x=>x.id===t.contact)||{};
+ Object.assign(q,{co:t.co,contact:t.contact,cname:ct.name||'',caddr:ct.address||'',cgst:ct.gstin||'',subject:'Service offer: '+t.subject+' ('+t.no+')',terms:c.terms||'',docs:S.docs.filter(x=>x.co===t.co&&x.auto).map(x=>x.id)});
+ q.items[0].desc='Service and spares as per ticket '+t.no+': '+t.subject;q.items[0].rate=0;
+ return q;
+}
+function amcQuote(a){
+ if(!a)return;
+ const q=newQuote(),c=S.companies.find(x=>x.id===a.co)||{},ct=S.contacts.find(x=>x.id===a.contact)||{};
+ Object.assign(q,{co:a.co,contact:a.contact,cname:ct.name||'',caddr:ct.address||'',cgst:ct.gstin||'',subject:'AMC renewal '+a.no,terms:c.terms||'',docs:S.docs.filter(x=>x.co===a.co&&x.auto).map(x=>x.id)});
+ q.items[0].desc='Annual maintenance contract'+(a.scope?': '+a.scope:'')+' ('+a.visits+' visits a year)';q.items[0].rate=a.value||0;
+ quoteEditor(q);
+}
+function ticketView(t){
+ if(!t)return;
+ const c=S.contacts.find(x=>x.id===t.contact)||{},e=S.equip.find(x=>x.id===t.equip),U=S.tupdates.filter(u=>u.ticket===t.id).sort((a,b)=>String(a.at).localeCompare(String(b.at))),R=S.reports.filter(r=>r.ticket===t.id);
+ const mine=!!me&&t.createdBy===me.id,canEdit=canSvc()||(me&&me.role==='sales'&&mine),canRep=canSvc(),canQuote=!!me&&me.role!=='viewer';
+ const m=document.createElement('div');m.className='ov';
+ m.innerHTML=`<div class="md big" role="dialog" aria-label="Ticket"><h3>${esc(t.no)} · ${esc(t.subject)}</h3>
+ <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${chipS(t.status,TCOL[t.status]||'#64748b')}${chipS(t.priority,PCOL[t.priority]||'#64748b')}${chipS(t.type,'#475569')}${isLate(t)?chipS('Overdue','#dc2626'):''}</div>
+ <div class="g2"><div><small>Customer</small><br><b>${esc(c.name||'')}</b><br><small>${esc(c.phone||'')} ${esc(c.email||'')}</small></div><div><small>Equipment</small><br>${e?esc(e.model)+(e.serial?' · '+esc(e.serial):''):'Not linked'}</div><div><small>Assigned to</small><br>${esc(t.aname||'Unassigned')}</div><div><small>Reported</small><br>${dtl(t.reportedOn)}${t.rby?' by '+esc(t.rby):''}</div><div><small>Due</small><br>${dtl(t.due)||'–'}</div><div><small>Resolved</small><br>${dtl(t.resolvedAt)||'–'}</div></div>
+ ${t.desc?`<div><b>Problem</b><br>${esc(t.desc).replace(/\n/g,'<br>')}</div>`:''}${t.resolution?`<div><b>Resolution</b><br>${esc(t.resolution).replace(/\n/g,'<br>')}</div>`:''}
+ <div><b>Timeline</b>${U.map(u=>`<div class="task"><div class="t"><small>${dtl(u.at)} · ${esc(u.aname)}${u.status?' · '+esc(u.status):''}</small><br>${esc(u.note)}</div></div>`).join('')||'<div class="empty">No updates yet.</div>'}</div>
+ <div class="g2"><label class="span">Add an update<textarea data-note rows="2" placeholder="What was done, or what is needed"></textarea></label>${canEdit?`<label>Change status<select data-nstat>${T_STAT.map(s=>`<option${s===t.status?' selected':''}>${s}</option>`).join('')}</select></label>`:''}<div class="row" style="align-items:end"><button class="pri" data-nadd>Add update</button></div></div>
+ <div><b>Service reports</b>${R.map(r=>`<div class="task"><div class="t"><b>${esc(r.no)}</b> · ${dmy(r.date)} · ${esc(r.ename)} ${chipS(r.status,r.status==='Final'?'#16a34a':'#64748b')}</div><button class="sm" data-rprint="${r.id}">Print</button><button class="sm" data-rmail="${r.id}">Email</button>${canRep?`<button class="sm" data-redit="${r.id}">Edit</button>`:''}</div>`).join('')||'<div class="empty">No service reports yet.</div>'}</div>
+ <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${canEdit?'<button class="ghost" data-tedit>Edit ticket</button>':''}${canRep?'<button class="ghost" data-trep>New service report</button>':''}${canQuote?'<button class="ghost" data-tquote>Create quote</button>':''}<button class="pri" data-x style="margin-left:auto">Close</button></div></div>`;
+ m.onclick=async e2=>{const x=e2.target,d=x.dataset;
+  if(x===m||d.x!==undefined)m.remove();
+  else if(d.nadd!==undefined){const txt=(m.querySelector('[data-note]')||{}).value||'',st=(m.querySelector('[data-nstat]')||{}).value||t.status;m.remove();await addNote(t,txt,st);ticketView(S.tickets.find(z=>z.id===t.id))}
+  else if(d.tedit!==undefined){m.remove();ticketForm(t)}
+  else if(d.trep!==undefined){m.remove();reportForm(t)}
+  else if(d.tquote!==undefined){m.remove();quoteEditor(quoteFromTicket(t))}
+  else if(d.rprint!==undefined)printSR(S.reports.find(z=>z.id===d.rprint));
+  else if(d.rmail!==undefined)mailSR(S.reports.find(z=>z.id===d.rmail));
+  else if(d.redit!==undefined){m.remove();reportForm(t,S.reports.find(z=>z.id===d.redit))}};
+ m.onkeydown=e2=>{if(e2.key==='Escape')m.remove()};
+ document.body.append(m);
+}
+function reportForm(t,r){
+ const v=r?{date:r.date,ename:r.ename,arrive:r.arrive,depart:r.depart,work:r.work,findings:r.findings,recs:r.recs,parts:r.parts,hours:r.hours,sign:r.sign,remarks:r.remarks,status:r.status}:{date:todayS(),ename:(me&&(me.full_name||me.email))||'',arrive:'',depart:'',work:'',findings:'',recs:'',parts:'',hours:'',sign:'',remarks:'',status:'Draft'};
+ form(r?'Edit service report '+r.no:'New service report',[{k:'date',l:'Visit date',t:'date'},{k:'ename',l:'Service engineer'},{k:'arrive',l:'Arrived',t:'time'},{k:'depart',l:'Departed',t:'time'},{k:'work',l:'Work done',t:'area'},{k:'findings',l:'Findings and readings',t:'area'},{k:'recs',l:'Recommendations',t:'area'},{k:'parts',l:'Spare parts used',t:'area'},{k:'hours',l:'Running hours',t:'number'},{k:'sign',l:'Customer representative who signs'},{k:'remarks',l:'Customer remarks',t:'area'},{k:'status',l:'Status',t:'select',o:[['Draft','Draft'],['Final','Final']]}],v,o=>{
+  if(!o.work){note('Describe the work done.');return false}
+  saveReport(t,r,o)})
+}
+async function saveReport(t,r,o){
+ busy++;
+ try{
+  let no=r&&r.no;if(!no){const x=await sb.rpc('next_service_no',{c:cuid(t.co),k:'SR'});if(x.error)throw x.error;no=x.data}
+  let x=await sb.from('service_reports').upsert({id:r?r.id:uid(),ticket_id:t.id,company_id:cuid(t.co),report_no:no,visit_date:o.date||todayS(),engineer_id:r?(r.engineer||null):me.id,engineer_name:o.ename||null,arrived:o.arrive||null,departed:o.depart||null,work_done:o.work,findings:o.findings||null,recommendations:o.recs||null,parts_used:o.parts||null,running_hours:N(o.hours),customer_signoff:o.sign||null,remarks:o.remarks||null,status:o.status});
+  if(x.error)throw x.error;
+  await sb.from('ticket_updates').insert({ticket_id:t.id,author_id:me.id,author_name:me.full_name||me.email,note:'Service report '+no+(o.status==='Final'?' completed.':' saved as a draft.')});
+  await refresh();note('Service report '+no+' saved.');setTimeout(()=>note(''),3000);
+  setTimeout(()=>ticketView(S.tickets.find(z=>z.id===t.id)),250);
+ }catch(e){note(msg(e))}finally{busy--}
+}
+function printSR(r){
+ if(!r)return;
+ const t=S.tickets.find(x=>x.id===r.ticket)||{},c=S.companies.find(x=>x.id===(r.co||t.co))||{},cu=S.contacts.find(x=>x.id===t.contact)||{},e=S.equip.find(x=>x.id===t.equip)||{},br=s=>esc(s).replace(/\n/g,'<br>');
+ const sec=(h2,v)=>v?`<div class="box"><b>${h2}</b><br>${br(v)}</div>`:'';
+ const w=window.open('','_blank');if(!w){note('Allow pop-ups for this site to print the report.');return}
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(r.no)}</title><style>
+ @page{size:A4;margin:14mm}body{font:12px/1.45 Arial,Helvetica,sans-serif;color:#111;margin:0;padding:16px}
+ h1{font-size:20px;margin:0}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px}
+ .ti{font-size:18px;font-weight:700;text-align:right}.r{text-align:right}.g{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin-bottom:10px}
+ .box{margin-top:10px;border:1px solid #bbb;padding:8px 10px;min-height:34px}.sig{display:flex;justify-content:space-between;gap:30px;margin-top:40px}.sig div{flex:1;border-top:1px solid #111;padding-top:4px}
+ .np{margin-bottom:12px;padding:8px 16px;font-size:14px;cursor:pointer}@media print{.np{display:none}}</style></head><body>
+ <button class="np" onclick="window.print()">Print or save as PDF</button>
+ <div class="top"><div><h1>${esc(c.legal||c.name||'')}</h1>${br(c.address)}<br>${c.gstin?'GSTIN: '+esc(c.gstin)+'<br>':''}${c.phone?'Phone: '+esc(c.phone)+' ':''}${c.email?'Email: '+esc(c.email):''}</div><div><div class="ti">SERVICE REPORT</div><div class="r">No: <b>${esc(r.no)}</b><br>Visit date: ${dmy(r.date)}<br>Ticket: ${esc(t.no||'')}</div></div></div>
+ <div class="g"><div><b>Customer</b><br>${esc(cu.name||'')}<br>${br(cu.address||'')}</div><div><b>Equipment</b><br>${esc(e.model||'Not linked')}${e.serial?'<br>Serial no: '+esc(e.serial):''}${e.loc?'<br>Location: '+esc(e.loc):''}</div><div><b>Service engineer</b><br>${esc(r.ename)}</div><div><b>Time</b><br>${esc(r.arrive||'')}${r.depart?' to '+esc(r.depart):''}${r.hours!==''?'<br>Running hours: '+esc(r.hours):''}</div></div>
+ ${t.subject?`<div><b>Reported problem:</b> ${esc(t.subject)}</div>`:''}
+ ${sec('Work done',r.work)}${sec('Findings and readings',r.findings)}${sec('Recommendations',r.recs)}${sec('Spare parts used',r.parts)}${sec('Customer remarks',r.remarks)}
+ <div class="sig"><div>Service engineer: ${esc(r.ename)}</div><div>Customer: ${esc(r.sign||'')}<br>Name, signature and stamp</div></div></body></html>`);
+ w.document.close();
+}
+function mailSR(r){
+ if(!r)return;
+ const t=S.tickets.find(x=>x.id===r.ticket)||{},cu=S.contacts.find(x=>x.id===t.contact)||{},e=S.equip.find(x=>x.id===t.equip)||{},c=S.companies.find(x=>x.id===(r.co||t.co))||{};
+ const body='Dear '+(cu.name||'Sir or Madam')+',\n\nPlease find attached the service report '+r.no+' for '+(e.model||'your equipment')+', visit dated '+dmy(r.date)+'.\n\nWork done:\n'+r.work+(r.recs?'\n\nRecommendations:\n'+r.recs:'')+'\n\nRegards,\n'+r.ename+'\n'+(c.legal||c.name||'');
+ note('Print the report and save it as PDF, then attach it to the email that opens.');setTimeout(()=>note(''),7000);
+ location.href='mailto:'+(cu.email||'')+'?subject='+encodeURIComponent('Service report '+r.no+(t.subject?' - '+t.subject:''))+'&body='+encodeURIComponent(body);
+}
+function equipTab(){
+ const L=vis(S.equip).slice().sort((a,b)=>cname(a.contact).localeCompare(cname(b.contact))||a.model.localeCompare(b.model));
+ return `<div class="bar"><h2>Equipment</h2><button class="pri" data-act="addEquip">Add equipment</button></div>
+ <p style="color:var(--mute);margin:0 0 14px">The installed base: every machine at every customer, with serial number, warranty and AMC cover.</p>
+ <div class="tw"><table><thead><tr><th>Customer</th><th>Model</th><th>Serial no.</th><th>Location</th><th>Installed</th><th>Warranty</th><th>AMC</th><th>Tickets</th><th></th></tr></thead><tbody>${L.map(e=>{const w=e.warranty?(e.warranty>=todayS()?['In warranty','#16a34a']:['Out of warranty','#dc2626']):['No date','#64748b'],a=S.amc.find(x=>x.id===e.amc);return `<tr><td><b>${esc(cname(e.contact))}</b>${cur==='all'?`<br><small>${esc(coName(e.co))}</small>`:''}</td><td>${esc(e.model)}${e.status==='Out of service'?' <small class="late">out of service</small>':''}</td><td>${esc(e.serial)}</td><td>${esc(e.loc)}</td><td>${dmy(e.install)}</td><td>${chipS(w[0],w[1])}<br><small>${dmy(e.warranty)}</small></td><td>${a?esc(a.no):'–'}</td><td>${S.tickets.filter(t=>t.equip===e.id).length}</td><td><button class="sm" data-act="editEquip" data-id="${e.id}">Edit</button><button class="sm" data-act="svcdel" data-k="equipment" data-id="${e.id}">Delete</button></td></tr>`}).join('')||'<tr><td colspan="9" class="empty">No equipment yet. Add the machines installed at your customers.</td></tr>'}</tbody></table></div>`;
+}
+function equipForm(e){
+ const cs=vis(S.contacts).sort((a,b)=>a.name.localeCompare(b.name));
+ const v=e||{co:defCo(),contact:'',model:'',serial:'',desc:'',loc:'',install:'',warranty:'',amc:'',status:'In service',notes:''};
+ form(e?'Edit equipment':'Add equipment',[{k:'co',l:'Company',t:'select',o:coOpts()},{k:'contact',l:'Customer',t:'select',o:[['','Choose a customer'],...cs.map(c=>[c.id,c.name])]},{k:'model',l:'Model'},{k:'serial',l:'Serial number'},{k:'desc',l:'Description'},{k:'loc',l:'Location at the customer'},{k:'install',l:'Installation date',t:'date'},{k:'warranty',l:'Warranty until',t:'date'},{k:'amc',l:'AMC contract',t:'select',o:[['','None'],...S.amc.map(a=>[a.id,a.no+' · '+cname(a.contact)])]},{k:'status',l:'Status',t:'select',o:[['In service','In service'],['Out of service','Out of service']]},{k:'notes',l:'Notes',t:'area'}],v,o=>{
+  if(!o.model||!o.contact){note('Enter the model and choose a customer.');return false}
+  svcSave('equipment',{id:e?e.id:uid(),company_id:cuid(e?e.co:o.co),contact_id:o.contact,amc_id:o.amc||null,model:o.model,serial_no:o.serial||null,description:o.desc||null,location:o.loc||null,install_date:o.install||null,warranty_until:o.warranty||null,status:o.status,notes:o.notes||null},'Equipment saved.')})
+}
+function amcTab(){
+ const L=vis(S.amc).slice().sort((a,b)=>String(a.end).localeCompare(String(b.end)));
+ return `<div class="bar"><h2>AMC contracts</h2><button class="pri" data-act="addAmc">Add contract</button></div>
+ <p style="color:var(--mute);margin:0 0 14px">Annual maintenance contracts. Contracts ending within 60 days are marked Renewal due, and Renew quote starts a quotation for the next year.</p>
+ <div class="tw"><table><thead><tr><th>Contract</th><th>Customer</th><th>Period</th><th>Visits a year</th><th>Value</th><th>Equipment</th><th>Status</th><th></th></tr></thead><tbody>${L.map(a=>{const s=amcState(a);return `<tr><td><b>${esc(a.no)}</b>${cur==='all'?`<br><small>${esc(coName(a.co))}</small>`:''}</td><td>${esc(cname(a.contact))}</td><td>${dmy(a.start)} to ${dmy(a.end)}</td><td>${a.visits}</td><td>${money(a.value)}</td><td>${S.equip.filter(e=>e.amc===a.id).length}</td><td>${chipS(s,AMCC[s])}</td><td><button class="sm" data-act="editAmc" data-id="${a.id}">Edit</button><button class="sm" data-act="amcQuote" data-id="${a.id}">Renew quote</button><button class="sm" data-act="svcdel" data-k="amc_contracts" data-id="${a.id}">Delete</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">No AMC contracts yet.</td></tr>'}</tbody></table></div>`;
+}
+function amcForm(a){
+ const cs=vis(S.contacts).sort((x,y)=>x.name.localeCompare(y.name));
+ const v=a||{co:defCo(),contact:'',no:'AMC/'+new Date().getFullYear()+'/'+String(S.amc.length+1).padStart(3,'0'),start:todayS(),end:ymd(new Date(Date.now()+365*864e5)),visits:4,value:'',scope:'',status:'Active'};
+ form(a?'Edit AMC contract':'Add AMC contract',[{k:'co',l:'Company',t:'select',o:coOpts()},{k:'contact',l:'Customer',t:'select',o:[['','Choose a customer'],...cs.map(c=>[c.id,c.name])]},{k:'no',l:'Contract number'},{k:'start',l:'Starts',t:'date'},{k:'end',l:'Ends',t:'date'},{k:'visits',l:'Preventive visits a year',t:'number'},{k:'value',l:'Contract value (before tax)',t:'number'},{k:'scope',l:'Scope',t:'area'},{k:'status',l:'Status',t:'select',o:[['Active','Active'],['Expired','Expired'],['Cancelled','Cancelled']]}],v,o=>{
+  if(!o.no||!o.contact){note('Enter the contract number and choose a customer.');return false}
+  svcSave('amc_contracts',{id:a?a.id:uid(),company_id:cuid(a?a.co:o.co),contact_id:o.contact,contract_no:o.no,start_date:o.start||null,end_date:o.end||null,visits_per_year:+o.visits||0,value:+o.value||0,scope:o.scope||null,status:o.status},'AMC contract saved.')})
+}
+function svcPanel(){
+ const all=vis(S.tickets),op=all.filter(t=>T_OPEN.includes(t.status));
+ return `<div class="pn"><h3>Service tickets</h3>${bars(T_STAT.map(s=>{const n=all.filter(t=>t.status===s).length;return [s,n,String(n),TCOL[s]]}))}<p style="color:var(--mute)">${op.filter(isLate).length} overdue · ${amcDue().length} AMC contracts due within 60 days</p></div>`;
+}
 function rows(){
  const L=vis(S.contacts).sort((a,b)=>a.name.localeCompare(b.name)).filter(c=>(c.name+c.email+c.org+c.phone).toLowerCase().includes(q.toLowerCase()));
  return L.map(c=>`<tr><td>${dot(c.co)}<b>${esc(c.name)}</b>${cur==='all'?`<br><small>${esc(coName(c.co))}</small>`:''}</td><td>${esc(c.org)}</td><td>${esc(c.email)}<br>${esc(c.phone)}</td><td>${esc(c.notes)}</td><td>${locCell(c)}</td><td><button class="sm" data-act="editContact" data-id="${c.id}">Edit</button><button class="sm" data-act="del" data-k="contacts" data-id="${c.id}">Delete</button></td></tr>`).join('')||`<tr><td colspan="6" class="empty">No contacts match. Add one to get started.</td></tr>`;
@@ -646,7 +829,7 @@ function data(){
  return `<h2>Settings</h2><div class="set"><h3>Companies and targets</h3>${S.companies.map(c=>`<label>Company name<input id="n-${c.id}" value="${esc(c.name)}" ${adm?'':'disabled'}></label><label>${esc(c.name)} annual target (INR)<input id="t-${c.id}" type="number" value="${c.target||''}" ${adm?'':'disabled'}></label>${cdet(c,adm)}`).join('')}${S.people.filter(p=>p.role!=='viewer').map(p=>`<label>Annual target for ${esc(p.name)}${p.eid?' ('+esc(p.eid)+')':''} (INR)<input data-uid="${p.id}" data-t0="${p.target||''}" type="number" value="${p.target||''}" ${can?'':'disabled'}></label>`).join('')}${can?'<div><button class="pri" data-act="saveSet">Save settings</button></div>':'<small>Only admins and managers can change targets.</small>'}</div>
  <div class="set"><h3>Your access</h3><p>Signed in as ${esc(me?me.email:'')} with the role ${esc(me?me.role:'')}. Companies you can see: ${S.companies.map(c=>esc(c.name)).join(', ')||'none yet'}.</p></div>`;
 }
-function render(){side();document.getElementById('main').innerHTML=loading?'<div class="empty">Loading shared data…</div>':{dash,pipeline,quotes:quotesTab,docs:docsTab,team:teamTab,contacts,visits:visitsTab,map:mapTab,tasks,data}[tab]();if(!loading&&tab==='map')setTimeout(drawMap,0)}
+function render(){side();document.getElementById('main').innerHTML=loading?'<div class="empty">Loading shared data…</div>':{dash,pipeline,quotes:quotesTab,docs:docsTab,team:teamTab,svc:svcTab,equip:equipTab,amc:amcTab,contacts,visits:visitsTab,map:mapTab,tasks,data}[tab]();if(!loading&&tab==='map')setTimeout(drawMap,0)}
 
 const ownerOpts=()=>[['','Unassigned'],...S.people.filter(p=>p.role!=='viewer'&&p.active!==false).map(p=>[p.id,p.name+(p.eid?' ('+p.eid+')':'')])];
 const defOwner=()=>me&&['manager','sales'].includes(me.role)?me.id:'';
@@ -685,6 +868,14 @@ document.addEventListener('click',e=>{
  else if(a==='editPerson')personForm(S.people.find(x=>x.id===id));
  else if(a==='editViewerAccess')viewerForm(S.people.find(x=>x.id===id));
  else if(a==='addInvite')inviteForm();
+ else if(a==='addTicket')ticketForm();
+ else if(a==='tview')ticketView(S.tickets.find(x=>x.id===id));
+ else if(a==='addEquip')equipForm();
+ else if(a==='editEquip')equipForm(S.equip.find(x=>x.id===id));
+ else if(a==='addAmc')amcForm();
+ else if(a==='editAmc')amcForm(S.amc.find(x=>x.id===id));
+ else if(a==='amcQuote')amcQuote(S.amc.find(x=>x.id===id));
+ else if(a==='svcdel'){if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Confirm';setTimeout(()=>{el.classList.remove('armed');el.textContent='Delete'},3000);return}svcDel(el.dataset.k,id)}
  else if(a==='addDoc')docForm();
  else if(a==='editDocDel'){if(!el.classList.contains('armed')){el.classList.add('armed');el.textContent='Confirm';setTimeout(()=>{el.classList.remove('armed');el.textContent='Delete'},3000);return}delDoc(id)}
  else if(a==='qprint')printQ(find('quotes'));
@@ -697,7 +888,7 @@ document.addEventListener('click',e=>{
  else if(a==='out')sb.auth.signOut();
 });
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset.act==='stage'){S.deals.find(x=>x.id===el.dataset.id).stage=el.value;save();render()}});
-document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;document.getElementById('rows').innerHTML=rows()}if(e.target.id==='pq'){pq=e.target.value;document.getElementById('pbody').innerHTML=pbody(pdeals())}if(e.target.id==='qq'){qq=e.target.value;document.getElementById('qbody').innerHTML=qrows()}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;document.getElementById('rows').innerHTML=rows()}if(e.target.id==='pq'){pq=e.target.value;document.getElementById('pbody').innerHTML=pbody(pdeals())}if(e.target.id==='qq'){qq=e.target.value;document.getElementById('qbody').innerHTML=qrows()}if(e.target.id==='tq'){tq=e.target.value;document.getElementById('tbody').innerHTML=trows()}});
 document.addEventListener('change',e=>{if(e.target.id==='rep'){rep=e.target.value;render()}});
 document.addEventListener('change',e=>{if(e.target.id==='ptype'){ptype=e.target.value;render()}if(e.target.id==='pclose'){pclose=e.target.value;render()}if(e.target.id==='vp'){vperson=e.target.value;render()}if(e.target.id==='vd'){vdays=e.target.value;render()}});
 const isRo=()=>document.body.classList.contains('ro'),colOf=e=>e.target.closest&&e.target.closest('.col[data-stage]');
@@ -706,7 +897,7 @@ document.addEventListener('dragend',()=>document.querySelectorAll('.drag,.over')
 document.addEventListener('dragover',e=>{const c=colOf(e);if(c){e.preventDefault();c.classList.add('over')}});
 document.addEventListener('dragleave',e=>{const c=colOf(e);if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
 document.addEventListener('drop',e=>{const c=colOf(e);if(!c)return;e.preventDefault();c.classList.remove('over');const d=S.deals.find(x=>x.id===e.dataTransfer.getData('text/plain'));if(d&&d.stage!==c.dataset.stage&&!isRo()){d.stage=c.dataset.stage;save();render()}});
-document.addEventListener('change',e=>{const el=e.target;if(el.id==='qs'){qstat=el.value;render()}if(el.id==='dc'){dcat=el.value;render()}if(el.dataset&&el.dataset.act==='qstatus'){const q=S.quotes.find(x=>x.id===el.dataset.id);if(q)setQStatus(q,el.value)}});
+document.addEventListener('change',e=>{const el=e.target;if(el.id==='qs'){qstat=el.value;render()}if(el.id==='dc'){dcat=el.value;render()}if(el.id==='ts'){tstat=el.value;render()}if(el.id==='tt'){ttype=el.value;render()}if(el.id==='ta'){tasg=el.value;render()}if(el.dataset&&el.dataset.act==='tstatus'){const tk1=S.tickets.find(x=>x.id===el.dataset.id);if(tk1)setTStatus(tk1,el.value)}if(el.dataset&&el.dataset.act==='qstatus'){const q=S.quotes.find(x=>x.id===el.dataset.id);if(q)setQStatus(q,el.value)}});
 S=EMPTY();init();
 </script>
 </body>
